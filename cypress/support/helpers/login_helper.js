@@ -139,19 +139,16 @@ export function verifyLoginSuccessAsCommercialPartner() {
 
 // Register before submitting the form. Call assertInvalidCredentialsAlertFired()
 // afterwards to fail when the alert never fires.
+// The native alert was shown on screen but never reached cy.on('window:alert') (2026-11-24),
+// so the AUT window's alert is stubbed directly: it records the call and does not block the run.
 export function verifyInvalidCredentialsAlert() {
-    const alertMessages = []
-    cy.wrap(alertMessages, { log: false }).as('loginAlertMessages')
-    cy.on('window:alert', (text) => {
-        alertMessages.push(text)
+    cy.window().then((win) => {
+        cy.stub(win, 'alert').as('loginAlert')
     })
 }
 
 export function assertInvalidCredentialsAlertFired(expectedMessage = 'Usuario o contraseña incorrectos') {
-    cy.get('@loginAlertMessages', { timeout: 60000 }).should((alertMessages) => {
-        expect(alertMessages, 'window:alert fired').to.have.length.greaterThan(0)
-        expect(alertMessages[0]).to.equal(expectedMessage)
-    })
+    cy.get('@loginAlert', { timeout: 60000 }).should('have.been.calledWith', expectedMessage)
 }
 
 export function verifyUsernameFieldError(message) {
