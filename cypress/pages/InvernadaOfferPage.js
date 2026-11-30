@@ -11,6 +11,10 @@ const VISIBLE_CONTROLS = 'input:visible, select:visible, textarea:visible, label
 
 const normalize = (text) => String(text).replace(/\s+/g, ' ').trim().toLowerCase()
 
+const REQUIRED_PREFIX = 'Debe completar el campo '
+const visibleRequiredLabelsIn = ($body) => [...$body.find('.alert_input_faltante:visible')]
+  .map((node) => node.textContent.replace(/\s+/g, ' ').trim().replace(REQUIRED_PREFIX, ''))
+
 // Options that carry a real choice (no empty value, "0" or "Seleccionar ..." placeholder).
 const selectableOptions = ($select) => [...$select.find('option')]
   .filter((option) => option.value && option.value !== '0' && option.textContent.trim() && !/^seleccionar/i.test(option.textContent.trim()))
@@ -83,6 +87,45 @@ class InvernadaOfferPage {
       const found = shown.some((text) => text.includes(normalize(expected)))
       expect(found, `visible required message "${expected}"`).to.eq(true)
     })
+  }
+
+  // ── Representante validations (specs/ofrecimientos-invernada-representante.md, observed 2026-11-30) ──
+
+  requiredMessageFor(name) {
+    return cy.get(`.alert_input_faltante.required-${name}`)
+  }
+
+  // Labels of the visible required messages ("Debe completar el campo <label>" -> "<label>"). Read once:
+  // call it after a retried assertion (e.g. assertVisibleRequiredMessage) has waited for the messages.
+  visibleRequiredLabels() {
+    return cy.get('body').then(($body) => visibleRequiredLabelsIn($body))
+  }
+
+  // Exactly these required messages are visible (order ignored); retried until the page settles.
+  assertOnlyRequiredLabels(labels) {
+    return cy.get('body').should(($body) => {
+      expect(visibleRequiredLabelsIn($body).sort(), 'reported required fields').to.deep.eq([...labels].sort())
+    })
+  }
+
+  visibleBreedSelects() {
+    return cy.get('select[name="re_raza"], select[name="re_raza2"], select[name="re_raza3"]').filter(':visible')
+  }
+
+  commentsField() {
+    return cy.get('textarea[name="re_aclaracion_cliente"]')
+  }
+
+  typeComments(text) {
+    return this.commentsField().clear().type(text, { delay: 0 })
+  }
+
+  saleTermSelect() {
+    return cy.get('#plazo_select')
+  }
+
+  submitButton() {
+    return cy.get('.btn_ofrecer.env')
   }
 
   assertEstablishmentHidden() {
@@ -641,7 +684,7 @@ class InvernadaOfferPage {
   }
 
   submitOffer() {
-    return cy.get('.btn_ofrecer.env').click()
+    return this.submitButton().click()
   }
 
   assertQuantityRequired() {
@@ -699,7 +742,7 @@ class InvernadaOfferPage {
   }
 
   submitEmptyOffer() {
-    return cy.get('.btn_ofrecer.env').click()
+    return this.submitButton().click()
   }
 
   visibleValidationMessages() {

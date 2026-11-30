@@ -5,6 +5,7 @@ import FaenaOfferPage from '../../pages/FaenaOfferPage'
 import InvernadaOfferPage from '../../pages/InvernadaOfferPage'
 import MainAgentPage from '../../pages/MainAgentPage'
 import {
+  AGENT_INVERNADA_BASE,
   AGENT_PATHS,
   CASCADE_TIMEOUTS,
   CLIENT_PLACEHOLDER,
@@ -287,12 +288,12 @@ export function selectEstablishment(form, establishment) {
   return FORMS[form].establishmentSelect().select(establishment.value).should('have.value', establishment.value)
 }
 
-// Discover once, reload per variant. Returns a per-spec cache: the first resolve(testContext) opens the form
-// and runs findClientWithSocieties('faena') a single time; later calls reuse the result. Only the option
-// values of the client and of its first society are kept, in memory (module/closure state survives between
-// `it` blocks; `this.*` aliases do not). When no client loads societies every caller is skipped with
-// reason missing_authorized_data.
-export function agentFaenaTargetCache(credentials) {
+// Discover once, reload per variant. Returns a per-spec cache for the legacy `form` (`faena` | `invernada`):
+// the first resolve(testContext) opens the form and runs findClientWithSocieties(form) a single time; later
+// calls reuse the result. Only the option values of the client and of its first society are kept, in memory
+// (module/closure state survives between `it` blocks; `this.*` aliases do not). When no client loads
+// societies every caller is skipped with reason missing_authorized_data.
+export function agentTargetCache(form, credentials) {
   const state = { resolved: false, target: null }
   const skipMissingData = (testContext) => {
     Cypress.log({ name: 'skip', message: 'missing_authorized_data: no client of the Representante loads sociedades (TST-AGT-001 / OQ-073)' })
@@ -305,14 +306,14 @@ export function agentFaenaTargetCache(credentials) {
         if (!state.target) skipMissingData(testContext)
         return cy.wrap(state.target, { log: false })
       }
-      visitAgentOfferForm('faena', credentials)
+      visitAgentOfferForm(form, credentials)
       const discoveryContext = {
         skip: () => {
           state.resolved = true
           skipMissingData(testContext)
         },
       }
-      return findClientWithSocieties('faena', discoveryContext).then((client) => {
+      return findClientWithSocieties(form, discoveryContext).then((client) => {
         state.resolved = true
         state.target = { clientValue: client.value, societyValue: client.societies[0].value }
         return cy.wrap(state.target, { log: false })
@@ -321,21 +322,30 @@ export function agentFaenaTargetCache(credentials) {
   }
 }
 
+export const agentFaenaTargetCache = (credentials) => agentTargetCache('faena', credentials)
+export const agentInvernadaTargetCache = (credentials) => agentTargetCache('invernada', credentials)
+
 // Fresh form load (required between variants by OQ-049), then the cached client and, unless
-// `society: false`, its cached society. Never rediscovers. Yields the real establishments of the society
-// (an empty list when the society is not chosen or has none).
-export function prepareAgentFaenaForm(target, { credentials, society = true } = {}) {
-  visitAgentOfferForm('faena', credentials)
-  FaenaOfferPage.chooseClient(target.clientValue)
-  FaenaOfferPage.societySelect({ timeout: CASCADE_TIMEOUTS.SOCIETIES_PER_CLIENT_MS + 5000 }).should(($select) => {
+// `society: false`, its cached society. Never rediscovers. The wait is by condition until the cached society
+// is listed for the cached client (the list of a previous client can linger <250 ms). Yields the real
+// establishments of the society (an empty list when the society is not chosen or has none). It never
+// chooses an establishment.
+export function prepareAgentForm(form, target, { credentials, society = true } = {}) {
+  const { page } = FORMS[form]
+  visitAgentOfferForm(form, credentials)
+  page.chooseClient(target.clientValue)
+  page.societySelect({ timeout: CASCADE_TIMEOUTS.SOCIETIES_PER_CLIENT_MS + 5000 }).should(($select) => {
     const listed = realOptions($select).some((option) => option.value === target.societyValue)
     expect(listed, 'cached society listed for the cached client').to.eq(true)
   })
   if (!society) return cy.wrap([], { log: false })
-  selectSociety('faena', { value: target.societyValue })
-  FaenaOfferPage.establishmentMenu().should('be.visible')
-  return assertEstablishmentSelectorShown('faena')
+  selectSociety(form, { value: target.societyValue })
+  FORMS[form].establishmentSelect().should('be.visible')
+  return assertEstablishmentSelectorShown(form)
 }
+
+export const prepareAgentFaenaForm = (target, options) => prepareAgentForm('faena', target, options)
+export const prepareAgentInvernadaForm = (target, options) => prepareAgentForm('invernada', target, options)
 
 // fillOffer without its "first society / first establishment" steps: the Representante form already has the
 // cached society chosen by prepareAgentFaenaForm, and the establishment is chosen (or not) by the spec.
@@ -348,4 +358,27 @@ export function fillAgentFaenaOffer(offer, { omit = [] } = {}) {
 export function expectedAgentRequiredLabels(omittedKey, omittedLabel, establishments) {
   if (omittedKey === 'society' || !establishments.length) return [omittedLabel, 'Establecimiento']
   return [omittedLabel]
+}
+
+// ── Invernada legacy form as Representante (specs/ofrecimientos-invernada-representante.md) ──
+
+// Completes the required fields of the tropa (AGENT_INVERNADA_BASE) but `omit` ('quantity' | 'category' |
+// 'breed' | 'saleTerm'). Never touches Cliente, Sociedad or Establecimiento.
+export function fillAgentInvernadaRequired({ omit = [] } = {}) {
+  const base = AGENT_INVERNADA_BASE
+  if (!omit.includes('category')) InvernadaOfferPage.selectCategory(base.category)
+  if (!omit.includes('quantity')) InvernadaOfferPage.typeQuantity(base.quantity)
+  if (!omit.includes('breed')) InvernadaOfferPage.visibleField('re_raza').select(base.breed)
+  if (!omit.includes('saleTerm')) InvernadaOfferPage.saleTermSelect().select(base.saleTerm)
+  return cy.wrap(null, { log: false })
+}
+
+// Safety net before every submission of the validation specs: no establishment is chosen, so the form can
+// never be complete and no tropa can be created.
+export function submitAgentInvernadaWithoutEstablishment() {
+  InvernadaOfferPage.establishmentSelect().should(($select) => {
+    const value = $select.val()
+    expect(value === null || value === undefined || value === '' || value === '0', 'no establishment chosen before submitting').to.eq(true)
+  })
+  return InvernadaOfferPage.submitOffer()
 }

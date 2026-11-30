@@ -129,3 +129,87 @@
 - Se ejecutaron `cypress/e2e/ofrecimientos-faena-representante/representante-faena-validaciones.cy.js` (17 tests) y `representante-faena-dependencias.cy.js` (6 tests) contra stage como Representante. Pasaron los 23 y ningún test registró un POST `crearLote`.
 - `VAL-AGT-006`: con Cypress `type`, el texto `abc` en `#fecha_I` también deja el campo vacío y se informa Disponibilidad de Carga (TC-AGT-036). Así se confirma con las dos herramientas la parte de `VAL-AGT-006` que observó Playwright. La fecha pasada tipeada sigue abierta (`OQ-081`).
 - Evidencia: reporte y videos locales de Cypress bajo `artifacts/`.
+
+## Registro acumulativo — 2026-11-30: formulario de Invernada legacy (validaciones y dependencias)
+
+- Ambiente `https://stage.dcac.ar/`, rol Representante (`USER_AGENT`, MCP `agent`).
+- Fuente: exploración UI black-box con Playwright MCP (feature `config/ofrecimientos-invernada-representante.yaml`).
+- Plan asociado: `specs/ofrecimientos-invernada-representante.md` (TC-AGT-052..074, pendiente de aprobación).
+- Evidencia: `artifacts/exploration/ofrecimientos-invernada-representante/` (no versionada; las capturas 02 y 05 muestran el cliente y la sociedad elegidos).
+- No se creó ninguna tropa, sociedad, establecimiento ni cliente y no se subieron archivos. Toda petición `crearLote` quedó bloqueada durante la exploración (0 intentos, ver `TST-AGT-007`).
+- Estado: observaciones, no reglas de negocio. Este registro extiende a los del 2026-11-25 y 2026-11-27 y no los reemplaza.
+
+### Validaciones observadas
+
+- `VAL-AGT-008`: el envío vacío de Invernada como Representante muestra los mismos 6 mensajes que `VAL-AGT-002` (sin cambios).
+  - Los mensajes ocultos empiezan con el texto `Te olvidaste de completar este dato`; al mostrarse dicen `Debe completar el campo <Label>`.
+  - Clases: `.alert_input_faltante.required-{re_sociedad_vendedora, re_establecimiento, re_cantidad, re_categoria, re_raza, in_plazo_select}`.
+  - Existe `.required-re_peso`, pero nunca se muestra: Peso no es obligatorio (igual que el Cliente).
+  - Evidencia: `-01-empty-submit.png`.
+- `VAL-AGT-009`: validación campo por campo.
+  - Cada omisión informa ese campo más `Establecimiento`.
+  - Sin sociedad: Sociedad + Establecimiento.
+  - Completo salvo el establecimiento: sólo Establecimiento.
+  - Sin cliente y con el resto completo: Sociedad + Establecimiento, sin mensaje de Cliente (`OQ-075`).
+- `VAL-AGT-010`: Cantidad (`re_cantidad`).
+  - `0` y sólo espacios informan `Cantidad`.
+  - `-5`, `abc`, `50,5` y `99999999999` se conservan sin mensaje.
+  - **Difiere** del registro Cliente del 2026-10-09 (`OQ-044`: `0` y `-5` crearon tropas), que se conserva. Puede ser una diferencia de rol o un cambio de la app. Ver `OQ-085`. Evidencia: `-05-quantity-zero.png`.
+- `VAL-AGT-011`: los opcionales no validan formato.
+  - Sin mensaje: Peso `abc`/`-10`/`0`, Descarte `abc`, Cabeza peso `-1`, Cabeza cantidad `x`.
+  - `re_aclaracion_cliente` acepta 5000 caracteres (no tiene maxlength).
+  - Ver `OQ-086`.
+- `VAL-AGT-012`: los mensajes corregidos persisten. Raza y Cantidad siguieron visibles tras corregir el campo, antes y después de reenviar (2 de 2 corridas). En Faena (`VAL-AGT-007`) fue inconsistente. Nueva evidencia para `OQ-049`: `-02-only-establishment-missing.png`, `-04-breeds-and-stale-messages.png`.
+
+### Flujos y dependencias
+
+- `FL-AGT-005`: las dependencias como Representante coinciden con la línea base del Cliente.
+  - Las 16 categorías muestran exactamente los campos y radios de `CATEGORY_FIELD_CASES`.
+  - Destetados → `in_fecha_destete`; Capados → `in_fecha_capado`.
+  - Zona Lucha/Sucia muestra `si/no_garrapata` y `si/no_miomio`; Limpia los oculta.
+  - `si_plan` no agrega campos (`OQ-050`).
+  - Tipo de servicio (Vacas preñadas), sin opción marcada al inicio:
+    - Inseminación → `in_fecha_servicio` + `fijo`/`deteccion`, con `#fijo` marcado.
+    - Natural → `in_fecha_servicio2` y oculta fijo/detección.
+    - Inseminación + repaso → `in_inicio_repaso`, `in_fin_repaso`, `in_toro_raza_repaso`, `in_toro_origen_repaso`.
+  - Evidencia: `-03-dependencies.png`.
+- `FL-AGT-006`: razas.
+  - Sin raza elegida, `+ Agregar otra raza` (`.btn_agregar_listado.agr_raza`) pasa de 1 → 2 → 3 → 3 selects; el botón sigue visible.
+  - Se permiten razas duplicadas.
+  - Igual que Faena como Representante (`FL-AGT-004`, `OQ-083`).
+  - Elegir sólo `re_raza2` sigue informando `Raza`.
+  - Evidencia: `-04-breeds-and-stale-messages.png`.
+- `FL-AGT-007`: con `Otro` en `#plazo_select` **no** aparece `input[name=in_plazo]` (placeholder `Ingrese el plazo`) y el envío no pide detalle. Ver `OQ-087`.
+- `FL-AGT-008`: tiempos de la cascada.
+  - Las sociedades cargan en ~0,5 s (sin cambios).
+  - `#estab_soc` se ve en <0,5 s. **Difiere** de `FL-AGT-002` (~2,5 s), que se conserva.
+  - Al cambiar de cliente, las sociedades del cliente anterior siguen listadas <250 ms antes de reiniciarse. La espera debe confirmar la lista nueva.
+
+### Equivalencias de vista
+
+- `MAP-AGT-004`: Invernada legacy, Representante frente a Cliente.
+  - El Representante agrega `#idClienteRepresentante` (`re_usuario`), `.agr_cliente` (`+ Nuevo Cliente`) y los ocultos `re_representante` / `re_generado_por`. Estos vienen con valores internos precargados; no registrarlos.
+  - El botón de envío es `div.btn_agregar_listado.btn_ofrecer.env`, con texto `Ofrecer Tropa`.
+  - **Difiere**: `#categoriasSelect` tiene 16 opciones reales, **sin MEJ** (el Cliente tenía 17, con MEJ). Ver `OQ-088`.
+  - **Difiere**: `re_raza` tiene **22** razas (el registro Cliente dice 23). `re_raza2`/`re_raza3` empiezan con `Seleccionar` (value 0), no con una opción vacía. Ver `OQ-089`.
+  - Coinciden con el Cliente: Plazo de venta (7 opciones), Estado Corporal (2 a 5 de a 0,5; los value son ids) y las etiquetas de servicio.
+
+### Ambiente y procedimientos de testing
+
+- `TST-AGT-006`: estado de los datos al 2026-11-30, **sin cambios** respecto de `TST-AGT-004`.
+  - El selector lista 6 clientes; sólo 1 (el 3.º en orden) carga sociedades (2).
+  - Ninguna sociedad tiene establecimientos reales: sólo el placeholder y `+ Nuevo Establecimiento`.
+  - AGT-06 (envío completo) queda como `missing_authorized_data`.
+- `TST-AGT-007`: técnica segura de exploración. En Playwright MCP, un `page.context().route('**/modulo_crearLote/**', abort)` con contador bloquea cualquier alta accidental (0 intentos el 2026-11-30).
+  - Sólo aplica a la exploración. Los specs Cypress mantienen el intercept pasivo (`TST-AGT-005`).
+
+### Preguntas abiertas
+
+- Nuevas: `OQ-085` a `OQ-089`.
+- Con nueva evidencia fechada: `OQ-049`, `OQ-050`, `OQ-073`, `OQ-075` y `OQ-083`.
+
+### Ejecución Cypress — 2026-11-30
+
+- Se ejecutaron `cypress/e2e/ofrecimientos-invernada-representante/representante-invernada-validaciones.cy.js` (12 tests) y `representante-invernada-dependencias.cy.js` (6 tests) contra stage como Representante. Pasaron los 18 y ningún test registró un POST `crearLote`.
+- Regresión tras generalizar los helpers del Representante: Faena Representante (23) y la cascada de Invernada (6) siguen pasando.
+- Evidencia: videos locales de Cypress bajo `artifacts/cypress/videos/`.

@@ -50,7 +50,9 @@ Estas preguntas deben resolverse con Producto, Desarrollo o una fuente funcional
 - `OQ-048`: ¿El alta de sociedad con CUIT inválido debe mostrar un mensaje? El modal queda abierto sin mensaje (caso 4). El usuario (2026-10-09): la validación es por API, la UI no lo muestra y lo reportará como defecto.
 - `OQ-049`: ¿Es intencional que los mensajes `.alert_input_faltante` de un envío previo no se limpien al corregir los campos hasta recargar?
   - Nueva evidencia 2026-11-27 (Representante, Faena legacy, `VAL-AGT-007`): al reenviar, una corrida limpió los mensajes y otra conservó el de `Categoría` ya corregida. Sigue abierta. Evidencia: `knowledge/representante-exploration.md`.
+  - Nueva evidencia 2026-11-30 (Representante, Invernada legacy, `VAL-AGT-012`): el mensaje corregido (Raza, Cantidad) persistió sin reenviar y también tras reenviar, 2 de 2 corridas.
 - `OQ-050`: ¿Qué campos debe mostrar "¿Desea informar el plan sanitario?" = Sí? No se observó ningún campo nuevo (caso 68).
+  - Nueva evidencia 2026-11-30 (Representante, Invernada legacy, `FL-AGT-005`): `si_plan` sigue sin agregar campos.
 - `OQ-051`: ¿Cuál es la regla real de duración y formato del video legacy? 29 s y 9 s se aceptan; 4 s y un `.txt` se rechazan con "Aún no se han cargado archivos, compruebe que el formato sea el correcto." El 4 s falla por una excepción de AWS MediaConvert, no por una regla con mensaje propio. ¿Cuál es el mínimo real entre 4 y 9 s?
 - `OQ-052`: ¿Es esperado que sin sociedad y establecimiento el POST parcial de video devuelva un error SQL con "Archivo cargado" y que `upload.php` exponga un stack trace con rutas internas?
 - `OQ-053`: ¿En qué condición se dispara `#modal_siguiente` ("El video no ha terminado de cargarse")? No se disparó con la subida en curso.
@@ -63,9 +65,11 @@ Estas preguntas deben resolverse con Producto, Desarrollo o una fuente funcional
 - `OQ-072`: ¿`DCP REACT` debe verse para el Representante? Se observó visible el 2026-11-25, mientras que `MAP-LOGIN-002` (2026-10-02) lo registró ausente. Actualiza `OQ-040`. Evidencia: `knowledge/representante-exploration.md` (`MAP-AGT-001`).
 - `OQ-073`: En los formularios legacy de Faena e Invernada del Representante, sólo 1 de 6 clientes carga sociedades (los otros 5 reciben `false`), aunque la página Clientes les lista sociedades. ¿El formulario filtra por las sociedades asociadas al representante, o es un defecto? Relacionada con `BR-USR-016`. (2026-11-25)
   - Nueva evidencia 2026-11-27 (tras la pisada de base, `TST-AGT-004`): sin cambios, 1 de 6 clientes carga sociedades (2) y ninguna tiene establecimientos. Las únicas filas de Clientes con un establecimiento con ubicación tienen sólo sociedades sin nombre y son de clientes cuyas sociedades no cargan en el formulario.
+  - Nueva evidencia 2026-11-30 (`TST-AGT-006`): sin cambios, 1 de 6 clientes carga sociedades y ninguna tiene establecimientos.
 - `OQ-074`: Al cambiar de cliente, ¿el selector de establecimiento debe reiniciarse u ocultarse? En Faena `#estab` conserva las opciones de la sociedad anterior; en Invernada `#estab_soc` queda visible y vacío. (2026-11-25)
   - Nueva evidencia 2026-11-27: sin cambios en Faena. Tras cambiar a un cliente sin sociedades, `#estab` sigue visible con las opciones previas (hoy sólo el placeholder y `crear`) y con las etiquetas `Provincia:`/`Partido:`.
 - `OQ-075`: ¿El Cliente es obligatorio en el formulario del Representante, con su propio mensaje? Hoy el envío vacío no lo reporta. ¿Sociedad y `+ Nueva Sociedad` deben poder usarse antes de elegir un cliente? (2026-11-25)
+  - Nueva evidencia 2026-11-30 (Invernada legacy, `VAL-AGT-009`): sin cliente y con el resto completo sólo se informan Sociedad y Establecimiento.
 - `OQ-076`: Algunas filas de `/__dcac/misClientes` muestran nombres de sociedad vacíos. ¿Es un problema de datos o de visualización? (2026-11-25)
   - Nueva evidencia 2026-11-26 (Cypress, TC-AGT-005): un cliente cuya fila sólo tenía sociedades sin nombre mostró `No posee sociedades vinculadas` en `Mis Sociedades`. El test ahora elige un cliente con al menos una sociedad con nombre. Sigue abierta; no se clasifica como defecto. Evidencia: `artifacts/cypress/screenshots/representante-navegacion.cy.js/`.
   - Nueva evidencia 2026-11-27: las filas cuya columna de establecimientos muestra una ubicación (no `S/Establecimiento`) tienen sólo sociedades sin nombre. Relacionada con `OQ-073`.
@@ -76,7 +80,13 @@ Estas preguntas deben resolverse con Producto, Desarrollo o una fuente funcional
 - `OQ-081`: ¿Disponibilidad de Carga debe aceptar fechas pasadas o tipeadas? `01/01/2020` tipeado se acepta sin mensaje y conserva los separadores, a diferencia del registro Cliente del 2026-11-17 (2026-11-27, `VAL-AGT-006`).
 - `OQ-082`: al pasar de Racionado/Feedlot a A campo, el `ng_dias_encierre` oculto conserva su valor. ¿Se envía y se persiste en el legajo? (2026-11-27, `FL-AGT-003`)
 - `OQ-083`: como Representante, `+ Agregar otra raza` agrega filas sin raza previa elegida (el Cliente no lo hacía el 2026-11-17) y permite razas duplicadas. ¿Es una diferencia de rol, un cambio reciente o un defecto? (2026-11-27, `FL-AGT-004`)
+  - Nueva evidencia 2026-11-30 (`FL-AGT-006`): mismo comportamiento en Invernada legacy como Representante.
 - `OQ-084`: ¿dónde ve el Representante una tropa que creó: en Pendientes de publicación del cliente, en sus propias Operaciones o sólo en Admin? ¿A dónde lleva el enlace de confirmación para el Representante? Necesaria para TC-AGT-050/051 (2026-11-27).
+- `OQ-085`: Invernada legacy como Representante informa Cantidad `0` (y sólo espacios) como vacía, pero el Cliente creó tropas con `0` y `-5` el 2026-10-09 (`OQ-044`). ¿Es una diferencia de rol o un cambio de la app? ¿También deben rechazarse `-5`, `abc`, `50,5` y valores enormes? (2026-11-30, `VAL-AGT-010`)
+- `OQ-086`: ¿Peso promedio, Descarte y los campos de segmentación de Invernada deben validar formato o rango? Hoy `abc`, negativos y `x` se aceptan sin mensaje (2026-11-30, `VAL-AGT-011`).
+- `OQ-087`: con Plazo de venta = `Otro`, ¿debe aparecer y ser obligatorio `in_plazo` ("Ingrese el plazo")? Hoy queda oculto y el envío no pide detalle (2026-11-30, `FL-AGT-007`).
+- `OQ-088`: como Representante, la Categoría de Invernada legacy tiene 16 opciones sin `MEJ`; el Cliente tenía 17. ¿Se quitó MEJ para todos los roles o sólo para el Representante? Relacionada con `OQ-043` (2026-11-30, `MAP-AGT-004`).
+- `OQ-089`: `re_raza` tiene 22 razas frente a las 23 del registro Cliente, y los placeholders de raza 2/3 son `Seleccionar` (value 0), no vacíos. ¿Es un cambio de catálogo o una diferencia de rol? (2026-11-30, `MAP-AGT-004`)
 
 ## Respondidas / superadas
 

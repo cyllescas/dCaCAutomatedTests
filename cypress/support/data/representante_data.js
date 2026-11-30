@@ -67,6 +67,7 @@ export const INVERNADA_REQUIRED_LABELS = {
   CATEGORY: 'Categoria',
   BREED: 'Raza',
   SALE_TERM: 'Plazo de venta',
+  QUANTITY: 'Cantidad',
 }
 
 // Cascade waits (condition based). Societies loaded in <0.5 s and establishments in ~2.5 s during the
@@ -126,3 +127,18 @@ export const AGENT_FAENA_COMPLETE_OFFER = {
   aptoChina: 'apto_china_no',
   weights: { avg: '425' },
 }
+
+// ── Invernada legacy form as Representante (specs/ofrecimientos-invernada-representante.md, TC-AGT-052..071) ──
+// Observed on 2026-11-30; observations, not business rules.
+
+// What every validation case completes (never the establishment): Cantidad 50, Terneros, Hereford, Contado.
+export const AGENT_INVERNADA_BASE = { quantity: '50', category: 'Terneros', breed: 'Hereford', saleTerm: 'Contado' }
+
+// TC-AGT-055: quantities that are reported as missing.
+export const INVERNADA_EMPTY_QUANTITIES = ['0', '   ']
+
+// TC-AGT-071: #plazo_select and in_estado_corporal (by text), same as the Cliente.
+export const INVERNADA_SALE_TERMS = ['Contado', '30 días', '30 y 60 días', '60 días', '30 / 60 y 90 días', '90 días', 'Otro']
+export const INVERNADA_BODY_CONDITIONS = ['2', '2.5', '3', '3.5', '4', '4.5', '5']
+
+export const SUBMIT_TEXT = 'Ofrecer Tropa'
