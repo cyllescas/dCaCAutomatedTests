@@ -38,6 +38,25 @@ export function observeFaenaLotRequest() {
   })
 }
 
+// Validation cases: counts every offer POST without stubbing it, replying to it or reading its body.
+// Register at the start of the test (before submitting); assertNoLotRequest() expects 0 calls.
+const lotRequestCounter = { calls: 0 }
+
+export function observeNoLotRequest() {
+  cy.then(() => {
+    lotRequestCounter.calls = 0
+  })
+  cy.intercept('POST', LOT_ENDPOINT, () => {
+    lotRequestCounter.calls += 1
+  })
+}
+
+export function assertNoLotRequest() {
+  return cy.then(() => {
+    expect(lotRequestCounter.calls, 'crearLote POST requests').to.eq(0)
+  })
+}
+
 // The response body of the offer request is the plain lot number; the value stays in memory only.
 export function captureFaenaLot() {
   return cy.wait(`@${OFFER_LOT_ALIAS}`, { timeout: 60000 }).then(({ response }) => {

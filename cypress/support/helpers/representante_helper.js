@@ -280,3 +280,72 @@ export function assertDcpLink() {
     expect(link.getAttribute('target'), 'DCP link target').to.not.eq('_blank')
   })
 }
+
+// ── Faena legacy form as Representante (specs/ofrecimientos-faena-representante.md) ──
+
+export function selectEstablishment(form, establishment) {
+  return FORMS[form].establishmentSelect().select(establishment.value).should('have.value', establishment.value)
+}
+
+// Discover once, reload per variant. Returns a per-spec cache: the first resolve(testContext) opens the form
+// and runs findClientWithSocieties('faena') a single time; later calls reuse the result. Only the option
+// values of the client and of its first society are kept, in memory (module/closure state survives between
+// `it` blocks; `this.*` aliases do not). When no client loads societies every caller is skipped with
+// reason missing_authorized_data.
+export function agentFaenaTargetCache(credentials) {
+  const state = { resolved: false, target: null }
+  const skipMissingData = (testContext) => {
+    Cypress.log({ name: 'skip', message: 'missing_authorized_data: no client of the Representante loads sociedades (TST-AGT-001 / OQ-073)' })
+    testContext.skip()
+  }
+
+  return {
+    resolve(testContext) {
+      if (state.resolved) {
+        if (!state.target) skipMissingData(testContext)
+        return cy.wrap(state.target, { log: false })
+      }
+      visitAgentOfferForm('faena', credentials)
+      const discoveryContext = {
+        skip: () => {
+          state.resolved = true
+          skipMissingData(testContext)
+        },
+      }
+      return findClientWithSocieties('faena', discoveryContext).then((client) => {
+        state.resolved = true
+        state.target = { clientValue: client.value, societyValue: client.societies[0].value }
+        return cy.wrap(state.target, { log: false })
+      })
+    },
+  }
+}
+
+// Fresh form load (required between variants by OQ-049), then the cached client and, unless
+// `society: false`, its cached society. Never rediscovers. Yields the real establishments of the society
+// (an empty list when the society is not chosen or has none).
+export function prepareAgentFaenaForm(target, { credentials, society = true } = {}) {
+  visitAgentOfferForm('faena', credentials)
+  FaenaOfferPage.chooseClient(target.clientValue)
+  FaenaOfferPage.societySelect({ timeout: CASCADE_TIMEOUTS.SOCIETIES_PER_CLIENT_MS + 5000 }).should(($select) => {
+    const listed = realOptions($select).some((option) => option.value === target.societyValue)
+    expect(listed, 'cached society listed for the cached client').to.eq(true)
+  })
+  if (!society) return cy.wrap([], { log: false })
+  selectSociety('faena', { value: target.societyValue })
+  FaenaOfferPage.establishmentMenu().should('be.visible')
+  return assertEstablishmentSelectorShown('faena')
+}
+
+// fillOffer without its "first society / first establishment" steps: the Representante form already has the
+// cached society chosen by prepareAgentFaenaForm, and the establishment is chosen (or not) by the spec.
+export function fillAgentFaenaOffer(offer, { omit = [] } = {}) {
+  return FaenaOfferPage.fillOffer(offer, { omit: ['society', 'establishment', ...omit] })
+}
+
+// TC-AGT-030 oracle: the omitted field, plus Establecimiento while the society has no real establishment
+// (or when the society itself was omitted).
+export function expectedAgentRequiredLabels(omittedKey, omittedLabel, establishments) {
+  if (omittedKey === 'society' || !establishments.length) return [omittedLabel, 'Establecimiento']
+  return [omittedLabel]
+}

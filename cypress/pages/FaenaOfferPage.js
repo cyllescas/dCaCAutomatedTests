@@ -358,6 +358,33 @@ class FaenaOfferPage {
     })
   }
 
+  // TC-AGT-036 only: types into the load date field and closes the date picker (the other cases pick the day).
+  typeLoadDate(text) {
+    return this.loadDateField().clear().type(text).type('{esc}')
+  }
+
+  // Long texts are typed without the per-key delay (TC-AGT-038 types 5000 characters).
+  typeComments(text) {
+    return this.commentsField().clear().type(text, { delay: 0 })
+  }
+
+  radioLabelText(id) {
+    return this.radioLabel(id).invoke('text').then((text) => text.replace(/\s+/g, ' ').trim())
+  }
+
+  // innerText leaves out hidden (display: none) content, so these only see what the user sees.
+  assertVisibleText(text) {
+    return cy.get('body').should(($body) => {
+      expect($body[0].innerText.replace(/\s+/g, ' ').includes(text), `"${text}" visible`).to.eq(true)
+    })
+  }
+
+  assertNoVisibleText(text) {
+    return cy.get('body').should(($body) => {
+      expect($body[0].innerText.replace(/\s+/g, ' ').includes(text), `"${text}" visible`).to.eq(false)
+    })
+  }
+
   selectedCategoryName() {
     return this.categorySelect().find('option:selected').invoke('text').then((text) => text.trim())
   }
@@ -365,6 +392,12 @@ class FaenaOfferPage {
   // Real choices only: the "Seleccionar" placeholder is left out.
   breedOptionNames() {
     return this.breedSelectAt(0).find('option').then(($options) =>
+      [...$options].map((option) => option.textContent.trim()).filter((name) => name !== 'Seleccionar'))
+  }
+
+  // Real choices only, mirror of breedOptionNames() (TC-AGT-049).
+  categoryOptionNames() {
+    return this.categorySelect().find('option').then(($options) =>
       [...$options].map((option) => option.textContent.trim()).filter((name) => name !== 'Seleccionar'))
   }
 

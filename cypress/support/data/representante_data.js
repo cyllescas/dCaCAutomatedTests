@@ -2,6 +2,7 @@
 // (specs/ofrecimientos-representante-core.md, TC-AGT-001..027). Literal texts observed on 2026-11-25;
 // they are observations, not business rules. No real client, society or establishment names or IDs here:
 // those are discovered at runtime.
+import { BASE_OFFER, TERMINATIONS } from './faena_offer_data'
 import { LOCATION_LABELS } from './invernada_offer_data'
 
 export const AGENT_PATHS = {
@@ -82,3 +83,46 @@ export const CASCADE_TIMEOUTS = {
 export const CLIENT_SOCIETIES_REQUEST = '**/MODULOS/modulo_gruposociedades/index.php?clientesociendad=1*'
 
 export const noMatchSearchTerm = () => `zzqa-${Date.now()}`
+
+// ── Faena legacy form as Representante (specs/ofrecimientos-faena-representante.md, TC-AGT-029..049) ──
+// Observed on 2026-11-27; observations, not business rules.
+
+// Radio id -> visible label text (TC-AGT-048).
+export const RADIO_LABELS = {
+  simple: 'Simple',
+  doble: 'Doble',
+  a_campo: 'A campo',
+  racionado: 'Racionado',
+  feedlot: 'Feedlot',
+  consumo: 'Consumo',
+  hilton: 'Exportación Hilton',
+  UE: 'Exportación UE',
+  cuota: 'Cuota 481',
+  apto_china_si: 'Si',
+  apto_china_no: 'No',
+  con_encierre: 'Con encierre',
+  sin_encierre: 'Sin encierre',
+  a_retirar: 'A retirar',
+  puesto_planta: 'Puesto en planta',
+}
+
+export const CONFINEMENT_DAYS_LABEL = 'Días de Encierre (aprox)'
+export const ADD_BREED_TEXT = '+ Agregar otra raza'
+export const ZERO_WEIGHT = '0'
+export const BLANK_WEIGHT = '   '
+export const INVALID_DATE_TEXT = 'abc'
+export const LONG_COMMENT_LENGTH = 5000
+
+// Base values of TC-AGT-030 (Simple, Terneros, A campo, Consumo, Hereford, peso promedio 350; the load date
+// is picked at +10 days by FaenaOfferPage.fillOffer).
+export const AGENT_FAENA_BASE_OFFER = { ...BASE_OFFER, breeds: ['Hereford'] }
+
+// TC-AGT-031: everything but the establishment (Feedlot with 45 days, apto China No, Vaca gorda / Hereford / 425).
+export const AGENT_FAENA_COMPLETE_OFFER = {
+  ...AGENT_FAENA_BASE_OFFER,
+  category: 'Vaca gorda',
+  termination: TERMINATIONS.FEEDLOT,
+  daysOfConfinement: '45',
+  aptoChina: 'apto_china_no',
+  weights: { avg: '425' },
+}

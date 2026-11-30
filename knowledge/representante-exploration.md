@@ -50,3 +50,82 @@
 ## Preguntas abiertas generadas
 
 `OQ-072` a `OQ-078` en `open-questions.md`.
+
+## Registro acumulativo — 2026-11-27: formulario de Faena legacy (validaciones y dependencias)
+
+- Ambiente `https://stage.dcac.ar/`, rol Representante (`USER_AGENT`, MCP `agent`), tras la pisada de base de stage.
+- Fuente: exploración UI black-box con Playwright MCP (feature `config/ofrecimientos-faena-representante.yaml`).
+- Plan asociado: `specs/ofrecimientos-faena-representante.md` (TC-AGT-029..051, pendiente de aprobación).
+- Evidencia: `artifacts/exploration/ofrecimientos-faena-representante/` (no versionada; las capturas 02 y 03 muestran nombres reales).
+- No se creó ninguna tropa, sociedad ni establecimiento, no se subieron archivos y no hubo POST `crearLote`.
+- Estado: observaciones, no reglas de negocio. Este registro extiende al del 2026-11-25 y no lo reemplaza.
+
+### Validaciones observadas
+
+- `VAL-AGT-003`: validación campo por campo en Faena legacy como Representante.
+  - Al omitir un obligatorio se informa ese campo y también `Establecimiento`, porque ninguna sociedad tiene establecimientos.
+  - Con todo completo salvo Establecimiento sólo aparece `Debe completar el campo Establecimiento`, sin POST.
+  - El envío vacío informa los mismos 9 mensajes que `VAL-AGT-001` (sin cambios).
+  - El DOM tiene además `.alert_input_faltante` ocultos del modal de nuevo cliente (`required-cl_nombre`, `required-cl_apellido`, `required-cl_provincia`, `required-cl_partido`), sólo para el Representante.
+  - Evidencia: capturas `-01-empty-submit.png` y `-02-only-establishment-missing.png`.
+- `VAL-AGT-004`: Peso.
+  - Sólo mínimo, o mínimo + máximo, sigue informando `Peso` (coincide con `OQ-069`).
+  - `ng_peso` = `0` o sólo espacios informa `Peso` (nuevo).
+  - `abc`, `-10`, `425,5` y `99999999999` satisfacen el obligatorio sin mensaje (`OQ-079`).
+  - Evidencia: `-03-format-boundary.png`.
+- `VAL-AGT-005`: los opcionales no validan formato ni rango.
+  - Sin mensaje: Plazo `abc`, Desbaste `150`, Días `abc`, Peso mín. `x1`, Peso máx. `-5`.
+  - `ng_aclaracion` acepta 5000 caracteres (no tiene maxlength).
+  - Ver `OQ-080`.
+- `VAL-AGT-006`: Disponibilidad de Carga tipeada.
+  - `abc` deja el campo vacío y se informa el obligatorio.
+  - `01/01/2020` y `31/02/2020` conservan los separadores y no generan mensaje.
+  - **Difiere** del registro Cliente del 2026-11-17 ("pierde los separadores al tipear"), que se conserva. Puede deberse a la herramienta (Playwright vs Cypress `type`). Ver `OQ-081`.
+- `VAL-AGT-007`: la limpieza de mensajes es inconsistente (nueva evidencia para `OQ-049`).
+  - Al corregir un campo sin reenviar, los mensajes no se van.
+  - Al reenviar, en una corrida se limpiaron y en otra persistió el mensaje de `Categoría` ya corregida.
+
+### Flujos y dependencias
+
+- `FL-AGT-003`: las dependencias como Representante coinciden con el Cliente del 2026-11-17.
+  - `ng_dias_encierre` (`#dias_encierre`, `Días de Encierre (aprox)`) está oculto con A campo, es visible con Racionado o Feedlot y no es obligatorio.
+  - Las 29 categorías y los radios de jaula, destino, apto China, pesada y flete no cambian los controles visibles.
+  - `ng_raza` tiene 24 razas.
+  - Nuevo: el valor de días se conserva en el campo oculto al volver a A campo (`OQ-082`).
+  - Evidencia: `-04-dependencies.png`.
+- `FL-AGT-004`: razas como Representante.
+  - `+ Agregar otra raza` (`.agr_raza`) agrega `ng_raza2` y `ng_raza3` sin raza previa elegida.
+  - El máximo es 3: un cuarto clic no agrega nada y no muestra mensaje.
+  - Elegir sólo `ng_raza2` sigue informando `Raza`.
+  - Se permite la misma raza en dos filas.
+  - **Difiere** del registro Cliente del 2026-11-17 ("sólo si la raza anterior está elegida"), que se conserva. Ver `OQ-083`.
+  - Evidencia: `-05-add-breed-without-breed.png`.
+
+### Equivalencias de vista
+
+- `MAP-AGT-003`: Faena legacy, Representante frente a Cliente.
+  - El Representante agrega `#idClienteRepresentante` (`ng_usuario`), `.agr_cliente` y los ocultos `ng_creado_rep` / `ng_generado_por` (contienen un ID interno; no registrarlo).
+  - Tras elegir una sociedad, `#estab` muestra `Seleccionar un establecimiento` y `+ Nuevo establecimiento` (`crear`), más las etiquetas `Provincia:` y `Partido:`.
+  - Coinciden con el Cliente: los 9 obligatorios, los catálogos, la regla de días y las 15 etiquetas de radios.
+  - Difieren: `FL-AGT-004` y `VAL-AGT-006`.
+
+### Ambiente y procedimientos de testing
+
+- `TST-AGT-004`: estado de los datos al 2026-11-27, **sin cambios** respecto de `TST-AGT-001`.
+  - El selector de cliente lista 6 clientes. Sólo 1 carga sociedades (2); los otros 5 llegan al límite de 10 s con `No hay sociedades disponibles`.
+  - Ninguna sociedad tiene establecimientos reales, así que AGT-03 (envío completo) queda como `missing_authorized_data`.
+  - Para destrabarlo hace falta un cliente del Representante cuya sociedad cargue en el formulario con ≥1 establecimiento con provincia y partido, y aprobación humana para crear una tropa de prueba.
+- `TST-AGT-005`: técnica segura para specs de validación.
+  - Mientras no haya establecimientos, todo envío queda bloqueado por `Establecimiento`.
+  - Aun así, los specs de validación siempre dejan vacío otro obligatorio y verifican con un `cy.intercept` pasivo que no hubo POST `crearLote`. Nunca usar Establecimiento como única guarda.
+
+### Preguntas abiertas
+
+- Nuevas: `OQ-079` a `OQ-084`.
+- Con nueva evidencia fechada: `OQ-049`, `OQ-073`, `OQ-074` y `OQ-076`.
+
+### Ejecución Cypress — 2026-11-27
+
+- Se ejecutaron `cypress/e2e/ofrecimientos-faena-representante/representante-faena-validaciones.cy.js` (17 tests) y `representante-faena-dependencias.cy.js` (6 tests) contra stage como Representante. Pasaron los 23 y ningún test registró un POST `crearLote`.
+- `VAL-AGT-006`: con Cypress `type`, el texto `abc` en `#fecha_I` también deja el campo vacío y se informa Disponibilidad de Carga (TC-AGT-036). Así se confirma con las dos herramientas la parte de `VAL-AGT-006` que observó Playwright. La fecha pasada tipeada sigue abierta (`OQ-081`).
+- Evidencia: reporte y videos locales de Cypress bajo `artifacts/`.

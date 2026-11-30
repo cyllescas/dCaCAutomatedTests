@@ -1,0 +1,86 @@
+# Iteración 4 (Stretch AGT-04): Formulario de ofrecimiento Faena React como Representante.
+
+feature:
+  id: ofrecimientos-faena-react-representante
+  name: Representante — Ofrecimientos de Faena (React)
+  description: >-
+    Validación del flujo de ofrecimiento de Faena en su versión React operando con el
+    rol Representante (USER_AGENT): acceso desde la navegación del rol, selección de
+    cliente/sociedad/establecimiento, validaciones principales y envío controlado.
+  objective: >-
+    Verificar la paridad funcional y el comportamiento del selector de cliente y
+    validaciones de Faena React para el rol Representante, extendiendo el Page Object
+    correspondiente sin romper la suite de Cliente.
+
+  sut:
+    base_url: https://stage.dcac.ar/
+
+  knowledge:
+    - knowledge/README.md
+    - knowledge/open-questions.md
+    - knowledge/users-and-permissions.md
+    - knowledge/companies.md
+    - knowledge/shared-business-rules.md
+    - knowledge/faena.md
+    - knowledge/representante-exploration.md
+
+  scope:
+    include:
+      - AGT-04: Verificar acceso al formulario de Faena React como Representante y disponibilidad de la selección Cliente -> Sociedad -> Establecimiento.
+      - AGT-04: Validar campos obligatorios, reglas condicionales y flujo de envío controlado de Faena React como Representante (si está habilitado en stage).
+    exclude:
+      - Flujos de Faena legacy (Iteración 2) e Invernada legacy (Iteración 3).
+      - Flujos internos de deCampoPagos (DCP), envíos de correos electrónicos, Matomo y aplicación móvil.
+
+  preconditions:
+    - Explorar autenticado con el rol Representante (PLAYWRIGHT_MCP_LOGIN_ROLE=agent / USER_AGENT).
+    - Sesión de Google actualizada en artifacts/auth-state.json.
+    - Confirmar en exploración si Faena React está habilitado para el rol Representante en stage.
+    - Reutilizar y extender FaenaReactOfferPage.js (si existe en el repo), representante_helper.js y representante_data.js sin duplicar selectores.
+
+  exploration:
+    coverage:
+      - positive
+      - validation
+      - dependency
+      - navigation
+
+  automation:
+    functional_area: ofrecimientos-representante
+    suites:
+      - regression
+    tags:
+      - "@representante"
+      - "@agent"
+      - "@faena-react"
+    data_policy:
+      - Usar variables de entorno (USER_AGENT, PASSWORD) y datos dinámicos observados en runtime.
+      - No hardcodear credenciales, secretos, nombres de clientes/sociedades/establecimientos reales ni IDs en los specs.
+      - Prohibido etiquetar con @smoke cualquier test que cree o envíe ofrecimientos reales en stage.
+      - Caja negra estricta: prohibido usar APIs privadas, base de datos o cy.request. cy.intercept solo en modo pasivo.
+      - Guardar screenshots, videos y reportes bajo artifacts/.
+
+  discovery_contract:
+    required_outputs:
+      - field_inventory
+      - validation_matrix
+      - dependency_matrix
+      - combination_matrix
+      - selector_inventory
+      - evidence_index
+    required_case_types:
+      - positive
+      - validation
+      - navigation
+      - data-integrity
+
+  automation_contract:
+    require_case_for_each_include: true
+    require_test_for_each_automatable_case: true
+    forbid_unobserved_selectors: true
+    allowed_unautomated_reasons:
+      - manual_only
+      - blocked_by_open_question
+      - missing_authorized_data
+      - missing_observed_selector
+      - out_of_scope
