@@ -59,3 +59,17 @@ están en `ofrecimientos-migracion.md`.
 `artifacts/ofrecimientos-faena-react-tropa-creada.png`,
 `artifacts/ofrecimientos-faena-react-form-validation.png` y snapshots bajo `.playwright-mcp/`
 (`page-2026-09-03T16-*` y `T17-24/25-*`).
+
+## Actualización 2026-12-01 (rol Representante; ver `representante-exploration.md`, `MAP-AGT-005`)
+- El disparador de razas ahora dice `Seleccionar (3 como máximo)` y `.sc-hynwKY` ya no existe (`TST-AGT-009`). Los ítems son `li`, el chip se quita con `[title="Remover"]` y la lista se cierra con un nuevo clic en el disparador.
+- Balanza `Establecimiento` quita `#distancia` (el 2026-09-03 se completó distancia con esa balanza; `OQ-091`).
+- Nuevos mensajes de rango de pesos (`VAL-AGT-016`).
+- Aclaraciones: máximo 500.
+- Terminación `De Campo` deshabilita Días de encierre.
+- `#dateCarga` precargada con hoy + 2 (`OQ-092`, relacionada con la discrepancia `UNKNOWN` previa de la fecha).
+- Se conservan las observaciones del Cliente del 2026-09-03.
+
+## Actualización 2026-12-01 (tarde, Cypress; ver `representante-exploration.md`, `TST-AGT-011`)
+- Las etiquetas usan `.InputSelect-label` (`p` o `label`) y los mensajes de error existen en el DOM con `visibility: hidden` hasta que corresponden: contar sólo los visibles.
+- `Seleccionar (3 como máximo)` sólo se ve con 0 razas; el disparador es la caja al lado de la etiqueta `Raza(s) de la tropa`.
+- No verificado para el rol Cliente: la suite del Cliente no se ejecutó en esta iteración (no pasa por `DCP REACT`).

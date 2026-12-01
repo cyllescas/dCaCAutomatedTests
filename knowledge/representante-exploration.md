@@ -213,3 +213,93 @@
 - Se ejecutaron `cypress/e2e/ofrecimientos-invernada-representante/representante-invernada-validaciones.cy.js` (12 tests) y `representante-invernada-dependencias.cy.js` (6 tests) contra stage como Representante. Pasaron los 18 y ningún test registró un POST `crearLote`.
 - Regresión tras generalizar los helpers del Representante: Faena Representante (23) y la cascada de Invernada (6) siguen pasando.
 - Evidencia: videos locales de Cypress bajo `artifacts/cypress/videos/`.
+
+## Registro acumulativo — 2026-12-01: formulario de Faena React (AGT-04)
+
+- Ambiente `https://stage.dcac.ar/` → `https://react-stage.dcac.ar/`, rol Representante (`USER_AGENT`, MCP `agent`).
+- Fuente: exploración UI black-box con Playwright MCP (`config/ofrecimientos-faena-react-representante.yaml`).
+- Plan: `specs/ofrecimientos-faena-react-representante.md` (TC-AGT-075..102, pendiente de aprobación).
+- Evidencia: `artifacts/exploration/ofrecimientos-faena-react-representante/ofrecimientos-faena-react-representante-01..11-*.png` (no versionada; las 03, 04 y 09 muestran nombres).
+- No se creó tropa, sociedad ni establecimiento: 0 peticiones no-GET a `api.dcac.ar`.
+- Estado: observaciones, no reglas de negocio. Extiende los registros anteriores.
+
+### Equivalencias de vista
+- `MAP-AGT-005`: Faena React, Representante frente a Cliente (2026-09-03).
+  - El Representante agrega `Cliente` (`#customers`, opciones `[name="customers"]`, sin alta). Al cargar, `#society` y `#establishment` tienen la clase `disabled`.
+  - Al elegir una sociedad aparecen las etiquetas `Provincia` y `Partido` (con `-`).
+  - Coinciden con el Cliente: los ids de los campos y los formularios inline de alta.
+  - Categoría: 29 opciones, **con MEJ** (difiere de Invernada legacy del Representante, `OQ-088`).
+  - Razas: 22 en grupos (Cruza, Otros).
+  - Texto del disparador de razas: `Seleccionar (3 como máximo)`; el registro del Cliente decía `Seleccionar (máx. 3)`.
+
+### Flujos observados
+- `FL-AGT-009`: acceso.
+  - `Cotizar` (`#btn_vender`) del header legacy y el `Cotizar` del header React llevan a `/__dcac/venderHacienda` (sólo legacy).
+  - `react-stage/cotizar/faena` sin transferencia de sesión redirige a `/login`.
+  - Con `DCP REACT` (→ `/inicio`) y luego la ruta directa, el formulario abre.
+  - En Operaciones (React), los encabezados `Faena` y `Nueva Operación` reflejan la ruta actual; no llevan al formulario (`OQ-094`).
+- `FL-AGT-010`: cascada React.
+  - 1 de 6 clientes carga sociedades (2), en menos de 1 s.
+  - Un cliente sin sociedades deja `#society` habilitado sólo con `+ Agregar nueva sociedad`.
+  - Al cambiar de cliente, Sociedad vuelve a `Seleccionar` y Establecimiento a `disabled`; al cambiar de sociedad, Establecimiento se reinicia. **Difiere de legacy** (`OQ-074`).
+- `FL-AGT-011`: reglas condicionales.
+  - `De Campo` deshabilita y vacía `#confinementDays` (legacy conservaba el valor, `OQ-082`).
+  - Con Feedlot, Días de encierre es obligatorio.
+  - Balanza `Establecimiento` quita `#distancia` del DOM (`OQ-091`).
+- `FL-AGT-012`: razas.
+  - Máximo 3: el disparador desaparece.
+  - La raza elegida sale de la lista, así que no hay duplicados (**difiere de legacy**, `OQ-083`).
+  - Se quita con `[title="Remover"]`.
+  - La lista queda abierta, intercepta clics y Escape no la cierra; se cierra con un nuevo clic en el disparador.
+
+### Validaciones observadas
+- `VAL-AGT-013`: envío vacío. 16 `Este campo es obligatorio` (incluido **Cliente**) más `Debe haber al menos una raza`. Sin mensaje en Días, Disponibilidad ni Aclaraciones. Sin POST. Evidencia `-05`.
+- `VAL-AGT-014`:
+  - Tropa completa sin datos de sociedad: sólo Cliente, Sociedad y Establecimiento.
+  - Con cliente y sociedad: sólo Establecimiento; la ruta no cambia y no hay POST. Evidencia `-09`.
+- `VAL-AGT-015`: máscaras.
+  - Las letras no se aceptan (campo vacío + obligatorio).
+  - `0`→`1`, negativos→positivos, Cantidad `50,5`→`505`, máximo 4 dígitos.
+  - Desbaste: admite `100` y coma decimal; `150`→`15`. Distancia `999999`→`9.999` (`OQ-090`).
+- `VAL-AGT-016`: pesos con rango estricto mín < prom < máx. Mensajes `Debe ser menor que el peso promedio` / `máximo` y `Debe ser mayor que el peso mínimo` / `promedio`. Evidencia `-07`.
+- `VAL-AGT-017`:
+  - `#dateCarga` viene precargada con hoy + 2 (`OQ-092`) y usa un modal con Cancelar/Confirmar.
+  - Hoy se puede elegir; un día pasado no cambia el valor.
+  - `#comentario` se corta en 500 y el contador muestra `500/500`. Evidencia `-08`.
+- `VAL-AGT-018`: los mensajes se revalidan en vivo al cambiar un campo (difiere de legacy, `OQ-049`). Excepción: el de Cliente sigue hasta que cambia otro campo (`OQ-093`).
+
+### Ambiente y procedimientos de testing
+- `TST-AGT-008`: la automatización entra con login legacy → clic en `DCP REACT` (href con `token` / `refresh_token` / `callback_url`; no registrarlo, `TST-AGT-002`) → `cy.origin(react-stage)` → `/cotizar/faena`.
+- `TST-AGT-009`: `.sc-hynwKY` (selector de razas de `FaenaReactOfferPage`) ya no existe. Además, `fillOffer` completa `#distancia` después de Balanza `Establecimiento`, que hoy lo quita. Hay que corregir el POM y volver a correr la suite del Cliente. Evitar los hashes `sc-*`.
+- `TST-AGT-010`:
+  - Datos sin cambios respecto de `TST-AGT-006`: ninguna sociedad tiene establecimientos, así que el envío completo (TC-AGT-099) queda como `missing_authorized_data`.
+  - Consola: error CORS en `cliente-stage.dcac.ar/reload_session.php` desde react-stage; no bloquea.
+  - Exploración segura: `context.route` aborta los no-GET a `modulo_crearLote`, `v1/MisOperaciones/**` y `**/ofrecimiento**`.
+
+### Preguntas abiertas
+- Nuevas: `OQ-090` a `OQ-096`.
+- Con nueva evidencia fechada: `OQ-073`, `OQ-074`, `OQ-075`, `OQ-083`, `OQ-084`.
+
+## Registro acumulativo — 2026-12-01 (tarde): ajustes observados en Cypress durante el healing de AGT-04
+
+- Fuente: corridas Cypress de `cypress/e2e/ofrecimientos-faena-react-representante/` (logs `artifacts/reports/iter4-representante-react-healed.log` y `-final.log`; evidencia `artifacts/reports/evidence/heal-TC-AGT-084-*`).
+- Estado: observaciones, no reglas de negocio. Corrigen parte de la exploración MCP de la mañana; las entradas anteriores se conservan tal cual.
+
+### Correcciones a la exploración (`MAP-AGT-005`, `VAL-AGT-013/014`, `FL-AGT-012`)
+- **`+ Agregar nuevo cliente`:** `#customers` sí ofrece una opción de alta (`.add`), listada primero. `MAP-AGT-005` decía "sin alta". TC-AGT-078 verifica 6 clientes reales + esa opción.
+- **Mensajes ocultos en la cascada (`VAL-AGT-019`):** los nodos de mensaje de cada campo existen desde que carga el formulario, con `visibility: hidden`.
+  - Envío vacío: Cliente (nodo vacío), Sociedad y Establecimiento (texto `Este campo es obligatorio`) quedan ocultos; se ven 13 mensajes, no 16.
+  - Tropa completa sin cascada: sólo Cliente es visible; Sociedad y Establecimiento deshabilitados siguen ocultos.
+  - Con sociedad elegida, el mensaje de Establecimiento sí es visible (TC-AGT-086).
+  - La exploración contó texto oculto. Pregunta abierta: `OQ-097`.
+- **Disparador de razas:** `Seleccionar (3 como máximo)` es texto visible dentro de la caja del picker (el hermano siguiente de la etiqueta `Raza(s) de la tropa`) y sólo aparece con 0 razas. Con 1 o 2 razas la caja muestra sólo chips; con 3 se elimina la lista `ul`/`li`; al quitar un chip vuelve la lista, no el texto.
+- **Encabezado de `/operacion/faena/venta`:** dos `p` hoja, `Operaciones` y `Venta para faena`, sin guion (el registro de la mañana decía `Operaciones - Venta para faena`).
+
+### Selectores observados
+- Etiquetas: clase semántica `.InputSelect-label`, en `p` (dropdowns y botones) o `label` (Cantidad, pesos, Desbaste, Distancia, Días de encierre). Texto exacto, sin asterisco; la unidad (Cabezas/kg/%/km/Días) es un nodo aparte dentro del control.
+- Las opciones de los dropdowns custom se renderizan dentro del control aun cerrado: buscar acotado al control y filtrar `:visible`. La lista de clientes llega async (antes sólo aparece el `.add`).
+- `/inicio` (React): título `Inicio`.
+
+### Procedimientos de testing
+- `TST-AGT-011`: después del clic en `DCP REACT`, esperar el título `Inicio` antes de navegar. Si se sale de `/inicio` antes de que React tome la sesión (`reload_session.php`), `/cotizar/faena` redirige a `/login`. Complementa `TST-AGT-008`.
+- Capturas: el Command Log de Cypress puede mostrar la URL de `DCP REACT` con `token`/`refresh_token` en las capturas de fallo. Mitigación aplicada: `Cypress.Screenshot.defaults({ capture: 'viewport' })` en `cypress/support/e2e.js`; se borraron las capturas acumuladas en `artifacts/cypress/screenshots/`.

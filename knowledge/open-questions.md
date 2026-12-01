@@ -66,10 +66,13 @@ Estas preguntas deben resolverse con Producto, Desarrollo o una fuente funcional
 - `OQ-073`: En los formularios legacy de Faena e Invernada del Representante, sólo 1 de 6 clientes carga sociedades (los otros 5 reciben `false`), aunque la página Clientes les lista sociedades. ¿El formulario filtra por las sociedades asociadas al representante, o es un defecto? Relacionada con `BR-USR-016`. (2026-11-25)
   - Nueva evidencia 2026-11-27 (tras la pisada de base, `TST-AGT-004`): sin cambios, 1 de 6 clientes carga sociedades (2) y ninguna tiene establecimientos. Las únicas filas de Clientes con un establecimiento con ubicación tienen sólo sociedades sin nombre y son de clientes cuyas sociedades no cargan en el formulario.
   - Nueva evidencia 2026-11-30 (`TST-AGT-006`): sin cambios, 1 de 6 clientes carga sociedades y ninguna tiene establecimientos.
+  - Nueva evidencia 2026-12-01 (Faena React, `FL-AGT-010`): mismo resultado, 1 de 6 clientes carga sociedades (2) y ninguna tiene establecimientos.
 - `OQ-074`: Al cambiar de cliente, ¿el selector de establecimiento debe reiniciarse u ocultarse? En Faena `#estab` conserva las opciones de la sociedad anterior; en Invernada `#estab_soc` queda visible y vacío. (2026-11-25)
   - Nueva evidencia 2026-11-27: sin cambios en Faena. Tras cambiar a un cliente sin sociedades, `#estab` sigue visible con las opciones previas (hoy sólo el placeholder y `crear`) y con las etiquetas `Provincia:`/`Partido:`.
+  - Nueva evidencia 2026-12-01: en Faena React, cambiar de cliente reinicia Sociedad y deshabilita Establecimiento; la diferencia es propia del legacy.
 - `OQ-075`: ¿El Cliente es obligatorio en el formulario del Representante, con su propio mensaje? Hoy el envío vacío no lo reporta. ¿Sociedad y `+ Nueva Sociedad` deben poder usarse antes de elegir un cliente? (2026-11-25)
   - Nueva evidencia 2026-11-30 (Invernada legacy, `VAL-AGT-009`): sin cliente y con el resto completo sólo se informan Sociedad y Establecimiento.
+  - Nueva evidencia 2026-12-01: Faena React sí informa `Cliente` como obligatorio y Sociedad queda deshabilitada hasta elegir cliente.
 - `OQ-076`: Algunas filas de `/__dcac/misClientes` muestran nombres de sociedad vacíos. ¿Es un problema de datos o de visualización? (2026-11-25)
   - Nueva evidencia 2026-11-26 (Cypress, TC-AGT-005): un cliente cuya fila sólo tenía sociedades sin nombre mostró `No posee sociedades vinculadas` en `Mis Sociedades`. El test ahora elige un cliente con al menos una sociedad con nombre. Sigue abierta; no se clasifica como defecto. Evidencia: `artifacts/cypress/screenshots/representante-navegacion.cy.js/`.
   - Nueva evidencia 2026-11-27: las filas cuya columna de establecimientos muestra una ubicación (no `S/Establecimiento`) tienen sólo sociedades sin nombre. Relacionada con `OQ-073`.
@@ -81,12 +84,22 @@ Estas preguntas deben resolverse con Producto, Desarrollo o una fuente funcional
 - `OQ-082`: al pasar de Racionado/Feedlot a A campo, el `ng_dias_encierre` oculto conserva su valor. ¿Se envía y se persiste en el legajo? (2026-11-27, `FL-AGT-003`)
 - `OQ-083`: como Representante, `+ Agregar otra raza` agrega filas sin raza previa elegida (el Cliente no lo hacía el 2026-11-17) y permite razas duplicadas. ¿Es una diferencia de rol, un cambio reciente o un defecto? (2026-11-27, `FL-AGT-004`)
   - Nueva evidencia 2026-11-30 (`FL-AGT-006`): mismo comportamiento en Invernada legacy como Representante.
+  - Nueva evidencia 2026-12-01: Faena React no permite duplicados y limita a 3 ocultando el disparador.
 - `OQ-084`: ¿dónde ve el Representante una tropa que creó: en Pendientes de publicación del cliente, en sus propias Operaciones o sólo en Admin? ¿A dónde lleva el enlace de confirmación para el Representante? Necesaria para TC-AGT-050/051 (2026-11-27).
+  - Nueva evidencia 2026-12-01: ver `OQ-096`.
 - `OQ-085`: Invernada legacy como Representante informa Cantidad `0` (y sólo espacios) como vacía, pero el Cliente creó tropas con `0` y `-5` el 2026-10-09 (`OQ-044`). ¿Es una diferencia de rol o un cambio de la app? ¿También deben rechazarse `-5`, `abc`, `50,5` y valores enormes? (2026-11-30, `VAL-AGT-010`)
 - `OQ-086`: ¿Peso promedio, Descarte y los campos de segmentación de Invernada deben validar formato o rango? Hoy `abc`, negativos y `x` se aceptan sin mensaje (2026-11-30, `VAL-AGT-011`).
 - `OQ-087`: con Plazo de venta = `Otro`, ¿debe aparecer y ser obligatorio `in_plazo` ("Ingrese el plazo")? Hoy queda oculto y el envío no pide detalle (2026-11-30, `FL-AGT-007`).
 - `OQ-088`: como Representante, la Categoría de Invernada legacy tiene 16 opciones sin `MEJ`; el Cliente tenía 17. ¿Se quitó MEJ para todos los roles o sólo para el Representante? Relacionada con `OQ-043` (2026-11-30, `MAP-AGT-004`).
 - `OQ-089`: `re_raza` tiene 22 razas frente a las 23 del registro Cliente, y los placeholders de raza 2/3 son `Seleccionar` (value 0), no vacíos. ¿Es un cambio de catálogo o una diferencia de rol? (2026-11-30, `MAP-AGT-004`)
+- `OQ-090`: Faena React (Representante) normaliza los numéricos: `0`→`1`, negativos→positivos, Cantidad `50,5`→`505`, máximo 4 dígitos, Desbaste `150`→`15` (pero admite `100` y `5,5`), Distancia `9.999`. ¿Es la regla esperada o debería informar un error? (2026-12-01, `VAL-AGT-015`)
+- `OQ-091`: Balanza `Establecimiento` quita el campo Distancia; el 2026-09-03 (Cliente) se envió distancia 10 con esa balanza. ¿Cambio intencional? ¿Aplica a todos los roles? (2026-12-01, `FL-AGT-011`)
+- `OQ-092`: `#dateCarga` viene precargada con hoy + 2 días y no puede vaciarse. ¿Es la regla de negocio? (2026-12-01, `VAL-AGT-017`)
+- `OQ-093`: después del envío vacío, elegir Cliente no limpia su mensaje hasta que cambia otro campo. ¿Esperado? (2026-12-01, `VAL-AGT-018`)
+- `OQ-094`: ¿Faena React está habilitado oficialmente para el Representante? No tiene entrada de menú (`Cotizar` va al legacy), la ruta directa sin transferencia redirige a `/login` y sólo se llega vía `DCP REACT`. (2026-12-01, `FL-AGT-009`)
+- `OQ-095`: ¿Días de encierre es obligatorio con `Racionada`? Con Feedlot sí; sin terminación no se informa. (2026-12-01)
+- `OQ-096`: `/operacion/faena/venta` como Representante muestra "No hay operaciones o no se ha seleccionado un estado." y no redirige a `pendiente-publicacion` como el Cliente. ¿Diferencia de rol esperada? Relacionada con `OQ-084`. (2026-12-01)
+- `OQ-097`: en Faena React (Representante), los mensajes de la cascada sin selección previa no se ven: en el envío vacío Cliente, Sociedad y Establecimiento quedan con `visibility: hidden` (Sociedad y Establecimiento con texto `Este campo es obligatorio`); con la tropa completa sólo se ve Cliente. ¿Es intencional (campos deshabilitados no informan) o deberían verse los 16 mensajes? Los tests TC-AGT-084/085 reflejan lo observado. Revisar en la Iteración 5. Relacionada con `OQ-075` y `OQ-093`. (2026-12-01, `VAL-AGT-019`)
 
 ## Respondidas / superadas
 

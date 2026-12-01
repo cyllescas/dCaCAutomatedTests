@@ -2,11 +2,13 @@
 // Selectors live in the Page Objects; this module only reads what they yield.
 // Black box: no cy.request; the only cy.intercept is passive (it never stubs and never reads the body).
 import FaenaOfferPage from '../../pages/FaenaOfferPage'
+import FaenaReactOfferPage from '../../pages/FaenaReactOfferPage'
 import InvernadaOfferPage from '../../pages/InvernadaOfferPage'
 import MainAgentPage from '../../pages/MainAgentPage'
 import {
   AGENT_INVERNADA_BASE,
   AGENT_PATHS,
+  AGENT_REACT_TROPA,
   CASCADE_TIMEOUTS,
   CLIENT_PLACEHOLDER,
   CLIENT_SOCIETIES_REQUEST,
@@ -14,10 +16,15 @@ import {
   DCP_LINK,
   FORM_LABELS,
   NON_REAL_OPTION_TEXTS,
+  REACT_CASCADE_TIMEOUTS,
+  REACT_HOME_PATH,
+  REACT_LABELS,
+  REACT_REQUESTS,
 } from '../data/representante_data'
+import { applyAuthGateCookie } from './auth_gate_helper'
 import { FAENA_OFFER_PATH } from './faena_offer_helper'
 import { INVERNADA_OFFER_PATH } from './invernada_offer_helper'
-import { credentialsFor, loginWithSession, verifyLoginSuccessAsAgent } from './login_helper'
+import { credentialsFor, login, loginWithSession, verifyLoginSuccessAsAgent } from './login_helper'
 
 // TEST_AGENT_* fall back to USER_AGENT / PASSWORD in cypress.config.js.
 export const agentCredentials = () => credentialsFor('TEST_AGENT_USERNAME', 'TEST_AGENT_PASSWORD')
@@ -381,4 +388,197 @@ export function submitAgentInvernadaWithoutEstablishment() {
     expect(value === null || value === undefined || value === '' || value === '0', 'no establishment chosen before submitting').to.eq(true)
   })
   return InvernadaOfferPage.submitOffer()
+}
+
+// ── Faena React form as Representante (specs/ofrecimientos-faena-react-representante.md, TC-AGT-075..100) ──
+// Entry (TST-AGT-008): legacy login -> click `DCP REACT` (same tab) -> react-stage. The DCP REACT href carries
+// tokens (TST-AGT-002): it is only clicked, never read, logged, aliased or wrapped.
+
+// Legacy login without any cached session (TC-AGT-076/077 and the setup of the React session).
+export function loginAgentWithoutCache(credentials) {
+  cy.visit(AGENT_PATHS.HOME)
+  login(credentials.username, credentials.password)
+  verifyLoginSuccessAsAgent()
+}
+
+// Clicks DCP REACT and checks only origin and pathname of the React landing (/inicio).
+export function enterReactViaDcp() {
+  MainAgentPage.openReactViaDcp()
+  FaenaReactOfferPage.assertReactLocation(REACT_HOME_PATH)
+  return FaenaReactOfferPage.assertReactHomeLoaded()
+}
+
+// React session of the Representante, cached with cy.session so the data-driven variants do not repeat the
+// login + DCP REACT transfer. cy.session stores cookies and local/session storage of every origin the setup
+// visited (stage and react-stage); `validate` opens the React form in its origin and fails (so the session is
+// rebuilt once) when the app redirects to /login. The session id holds no token.
+export function startAgentReactSession(credentials) {
+  return cy.session(
+    ['dcac-react-transfer', Cypress.config('baseUrl'), 'agent', credentials.username],
+    () => {
+      // cy.session starts with clean cookies: pass the gate of stage before opening the login.
+      applyAuthGateCookie()
+      loginAgentWithoutCache(credentials)
+      enterReactViaDcp()
+      // enterReactViaDcp() waits until /inicio rendered (leaving it earlier makes /cotizar/faena redirect to
+      // /login); opening the form here makes sure the snapshot taken by cy.session holds a usable session.
+      FaenaReactOfferPage.visitForm()
+    },
+    {
+      cacheAcrossSpecs: true,
+      validate() {
+        FaenaReactOfferPage.assertSessionAccepted()
+      },
+    },
+  )
+}
+
+// Cached React session + fresh load of /cotizar/faena.
+export function visitAgentFaenaReact(credentials) {
+  startAgentReactSession(credentials)
+  return FaenaReactOfferPage.visitForm()
+}
+
+// ── Passive network observation (never stubbed, bodies never read) ──
+
+const reactOfferPostCounter = { calls: 0 }
+
+// Register at the start of every test; assertNoReactOfferPost() expects 0 calls.
+export function observeNoReactOfferPost() {
+  cy.then(() => {
+    reactOfferPostCounter.calls = 0
+  })
+  cy.intercept('POST', REACT_REQUESTS.OFFER_POST, () => {
+    reactOfferPostCounter.calls += 1
+  })
+}
+
+export function assertNoReactOfferPost() {
+  return cy.then(() => {
+    expect(reactOfferPostCounter.calls, 'POST faena/ofrecimiento requests').to.eq(0)
+  })
+}
+
+const reactSocietyResponses = { count: 0 }
+
+// Passive aliases of the cascade requests; the society one also signals when it answered.
+export function observeReactCascadeRequests() {
+  cy.intercept('GET', REACT_REQUESTS.CLIENT_SOCIETIES, (req) => {
+    req.on('after:response', () => {
+      reactSocietyResponses.count += 1
+    })
+  }).as('reactClientSocieties')
+  cy.intercept('GET', REACT_REQUESTS.SOCIETY_ESTABLISHMENTS).as('reactSocietyEstablishments')
+}
+
+// ── Cascade ──
+
+// Chooses the client at `index` and waits by condition: the society request answered (or 10 s passed), then
+// the list had time to render. Yields the society summary of FaenaReactOfferPage.optionsSummary.
+export function chooseReactClientAndSettle(index) {
+  let before = 0
+  let startedAt = 0
+  cy.then(() => {
+    before = reactSocietyResponses.count
+    startedAt = Date.now()
+  })
+  FaenaReactOfferPage.chooseCustomerAt(index)
+  cy.wrap(reactSocietyResponses, { log: false, timeout: REACT_CASCADE_TIMEOUTS.SOCIETIES_RESPONSE_MS + 5000 })
+    .should((tracker) => {
+      const answered = tracker.count > before
+      const expired = Date.now() - startedAt >= REACT_CASCADE_TIMEOUTS.SOCIETIES_RESPONSE_MS
+      expect(answered || expired, 'society request of the chosen client settled').to.eq(true)
+    })
+  return FaenaReactOfferPage.optionsSummary('society', { settleMs: REACT_CASCADE_TIMEOUTS.RENDER_AFTER_RESPONSE_MS })
+}
+
+// Discover once per spec: the first resolve() opens the React form and walks every client option, keeping
+// only positions and society counts in memory ({ count, withSocieties: [{ index, societies }], withoutSocieties:
+// [index] }). Later calls reuse the result. Requires observeReactCascadeRequests() in the test.
+export function reactClientsCache(credentials) {
+  const state = { resolved: false, data: null }
+  return {
+    resolve() {
+      if (state.resolved) return cy.wrap(state.data, { log: false })
+      visitAgentFaenaReact(credentials)
+      return FaenaReactOfferPage.optionsSummary('customers').then(({ real }) => {
+        const data = { count: real, withSocieties: [], withoutSocieties: [] }
+        const walk = (index) => {
+          if (index >= real) {
+            state.resolved = true
+            state.data = data
+            return cy.wrap(data, { log: false })
+          }
+          return chooseReactClientAndSettle(index).then((summary) => {
+            if (summary.real > 0) data.withSocieties.push({ index, societies: summary.real })
+            else data.withoutSocieties.push(index)
+            return walk(index + 1)
+          })
+        }
+        return walk(0)
+      })
+    },
+  }
+}
+
+function skipMissingReactData(testContext, reason) {
+  Cypress.log({ name: 'skip', message: `missing_authorized_data: ${reason} (TST-AGT-010 / OQ-073)` })
+  testContext.skip()
+}
+
+// A client with at least `minSocieties` societies, or skip with missing_authorized_data.
+export function requireReactClientWithSocieties(clients, testContext, minSocieties = 1) {
+  const client = clients.withSocieties.find((item) => item.societies >= minSocieties)
+  if (!client) skipMissingReactData(testContext, `no client of the Representante loads ${minSocieties}+ sociedades`)
+  return client
+}
+
+export function requireReactClientWithoutSocieties(clients, testContext) {
+  if (!clients.withoutSocieties.length) skipMissingReactData(testContext, 'every client of the Representante loads sociedades')
+  return clients.withoutSocieties[0]
+}
+
+// Another client than `client`: one without societies when there is one, otherwise any other one.
+export function requireAnotherReactClient(clients, client, testContext) {
+  const other = clients.withoutSocieties[0] ?? clients.withSocieties.find((item) => item.index !== client.index)?.index
+  if (other === undefined) skipMissingReactData(testContext, 'the Representante has a single client')
+  return other
+}
+
+// Fresh form, the cached client (waiting until its societies are listed) and, unless `society: false`, its
+// society at `societyIndex`. Never chooses an establishment. Yields the society summary taken before choosing.
+export function prepareAgentReactForm(credentials, client, { society = true, societyIndex = 0 } = {}) {
+  visitAgentFaenaReact(credentials)
+  FaenaReactOfferPage.chooseCustomerAt(client.index)
+  return FaenaReactOfferPage.optionsSummary('society', { minReal: 1 }).then((summary) => {
+    if (society) {
+      FaenaReactOfferPage.chooseSocietyAt(societyIndex)
+      FaenaReactOfferPage.assertDisabled('establishment', false)
+    }
+    return cy.wrap(summary, { log: false })
+  })
+}
+
+// ── Tropa ──
+
+export function fillAgentReactTropa({ omit = [], overrides = {} } = {}) {
+  return FaenaReactOfferPage.fillTropa({ ...AGENT_REACT_TROPA, ...overrides }, { omit })
+}
+
+// Safety net before every submission with a complete tropa: Establecimiento still shows "Seleccionar", so the
+// offer can never be complete and nothing is created.
+export function submitAgentReactWithoutEstablishment() {
+  FaenaReactOfferPage.assertShowsPlaceholder('establishment')
+  return FaenaReactOfferPage.submit()
+}
+
+// { [label]: message } for the given [{ key, message }] (keys of REACT_LABELS).
+export function reactErrorsFor(fields) {
+  return fields.reduce((errors, { key, message }) => ({ ...errors, [REACT_LABELS[key]]: message }), {})
+}
+
+// dd/mm/yyyy, as #dateCarga shows it.
+export function formatReactDate(date) {
+  const pad = (value) => String(value).padStart(2, '0')
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`
 }

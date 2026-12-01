@@ -1,4 +1,4 @@
-import { AGENT_PATHS, AGENT_TEXTS } from '../support/data/representante_data'
+import { AGENT_PATHS, AGENT_TEXTS, LEGACY_SELL_CHOOSER, REACT_TEXTS } from '../support/data/representante_data'
 
 // Selectors observed for the Representante on 2026-11-25 (specs/ofrecimientos-representante-core.md).
 const CLIENT_ROWS = '.listado_p > .fila_listado'
@@ -53,6 +53,20 @@ class MainAgentPage{
     }
     profilePopupLinks(){
         return cy.get('a.a_perfil_pop')
+    }
+    // Same-tab access to the React app (FL-AGT-009). Its href carries tokens (TST-AGT-002): it is never read,
+    // logged, aliased or wrapped; the only allowed action is a click.
+    dcpReactLink(){
+        return cy.contains('a', REACT_TEXTS.DCP_REACT_LINK, { timeout: PAGE_TIMEOUT, log: false })
+    }
+
+    // ── Legacy "Cotizar" chooser /__dcac/venderHacienda (TC-AGT-075) ──
+
+    sellChooserFaenaLink(){
+        return cy.get('a[href="?solicitud_directo&rapido"]', { timeout: PAGE_TIMEOUT })
+    }
+    sellChooserInvernadaLink(){
+        return cy.get('a[href="?solicitud_invernada&rapido"]', { timeout: PAGE_TIMEOUT })
     }
 
     // ── Clients page /__dcac/misClientes (MAP-AGT-002) ──
@@ -176,6 +190,24 @@ class MainAgentPage{
 
     backToClients(){
         return this.backToClientsLink().click()
+    }
+
+    openReactViaDcp(){
+        return this.dcpReactLink().click({ log: false })
+    }
+
+    // The chooser offers only the two legacy quote links and no entry to the React form (/cotizar/...).
+    assertLegacySellChooser(){
+        cy.location('pathname', { timeout: PAGE_TIMEOUT }).should('eq', LEGACY_SELL_CHOOSER.PATH)
+        this.sellChooserFaenaLink().should('be.visible').and(($link) => {
+            expect(normalizeText($link.text()), 'Faena quote link').to.include(LEGACY_SELL_CHOOSER.FAENA_LINK_TEXT)
+        })
+        this.sellChooserInvernadaLink().should('be.visible').and(($link) => {
+            expect(normalizeText($link.text()), 'Invernada quote link').to.include(LEGACY_SELL_CHOOSER.INVERNADA_LINK_TEXT)
+        })
+        return cy.get('body').should(($body) => {
+            expect($body.find('a[href*="/cotizar/"]').length, 'links to a React quote form').to.eq(0)
+        })
     }
 
 }
