@@ -82,8 +82,10 @@ describe('Ofrecimientos de faena React @faena @ofrecimientos @react @regression 
         cy.get(selectors.category).click()
         cy.contains('[name="category"]', 'Vaca gorda').click()
         cy.get(selectors.quantity).clear().type('50')
-        cy.get(selectors.breedPicker).click()
-        cy.contains('Aberdeen Angus Negro', { exact: true }).click()
+        // The breed list stays open until its trigger is clicked again (TST-AGT-009: `.sc-hynwKY` no longer exists).
+        cy.contains(selectors.breedTrigger).click()
+        cy.contains(selectors.breedOption, 'Aberdeen Angus Negro').click()
+        cy.contains(selectors.breedTrigger).click()
         cy.get(selectors.minWeight).clear().type('350')
         cy.get(selectors.averageWeight).clear().type('425')
         cy.get(selectors.maxWeight).clear().type('500')
@@ -92,8 +94,8 @@ describe('Ofrecimientos de faena React @faena @ofrecimientos @react @regression 
         cy.contains('button', 'No', { exact: true }).click()
         cy.contains('button', 'Sin Encierre', { exact: true }).click()
         cy.get(selectors.desbaste).clear().type('0')
+        // Balanza "Establecimiento" removes #distancia from the form (OQ-091), so no distance is typed.
         cy.contains('button', 'Establecimiento', { exact: true }).click()
-        cy.get(selectors.distancia).clear().type('10')
         cy.get(selectors.comentario).clear().type(`QA React ${Date.now()}`)
         cy.contains(selectors.submit, 'Cotizar Tropa').click()
         cy.contains('Cotización en Proceso', { timeout: 60000 }).should('be.visible')

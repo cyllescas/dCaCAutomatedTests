@@ -36,7 +36,7 @@ module.exports = defineConfig({
     baseUrl: envValue('TEST_BASE_URL', 'https://stage.dcac.ar/'),
     specPattern: 'cypress/e2e/**/*.cy.js',
     supportFile: 'cypress/support/e2e.js',
-    video: true,
+    video: false,
     screenshotsFolder: 'artifacts/cypress/screenshots',
     videosFolder: 'artifacts/cypress/videos',
     downloadsFolder: 'artifacts/cypress/downloads',

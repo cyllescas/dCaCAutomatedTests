@@ -8,16 +8,50 @@ const REACT_ORIGIN = 'https://react-stage.dcac.ar'
 class FaenaOfferPage {
   // ── Selectores ──
 
-  societySelect() {
-    return cy.get('#sociedad_select')
+  // `options` (e.g. { timeout }) is optional; existing calls without it keep the default behaviour.
+  societySelect(options) {
+    return cy.get('#sociedad_select', options)
   }
 
   establishmentSelect() {
     return cy.get("select[name='ng_establecimiento']")
   }
 
-  establishmentMenu() {
-    return cy.get('#estab')
+  establishmentMenu(options) {
+    return cy.get('#estab', options)
+  }
+
+  // ── Representante (USER_AGENT) only, observed 2026-11-25 ──
+  // `#idClienteRepresentante` also exists in the Invernada form: always scope it to #send-pasos.
+
+  clientSelect(options) {
+    return cy.get('#send-pasos #idClienteRepresentante', options)
+  }
+
+  // The native select is enhanced by select2 (`select2-hidden-accessible`, aria-hidden), so the header
+  // `#top_line` covers it for Cypress. Select on the native element with force: Cypress still dispatches
+  // `change`, so the inline onchange (setCliente) runs and loads the client's societies.
+  chooseClient(valueOrText) {
+    return this.clientSelect().select(valueOrText, { force: true })
+  }
+
+  // Never clicked: it opens the new client flow.
+  newClientButton() {
+    return cy.get('#send-pasos .agr_cliente')
+  }
+
+  societyRequiredMessage() {
+    return cy.get('.alert_input_faltante.required-ng_sociedad_vendedora')
+  }
+
+  establishmentRequiredMessage() {
+    return cy.get('.alert_input_faltante.required-ng_establecimiento')
+  }
+
+  assertEstablishmentMenuHidden() {
+    return cy.get('body').should(($body) => {
+      expect($body.find('#estab:visible').length, 'visible establishment selects').to.eq(0)
+    })
   }
 
   newSocietyNameField() {
@@ -324,6 +358,33 @@ class FaenaOfferPage {
     })
   }
 
+  // TC-AGT-036 only: types into the load date field and closes the date picker (the other cases pick the day).
+  typeLoadDate(text) {
+    return this.loadDateField().clear().type(text).type('{esc}')
+  }
+
+  // Long texts are typed without the per-key delay (TC-AGT-038 types 5000 characters).
+  typeComments(text) {
+    return this.commentsField().clear().type(text, { delay: 0 })
+  }
+
+  radioLabelText(id) {
+    return this.radioLabel(id).invoke('text').then((text) => text.replace(/\s+/g, ' ').trim())
+  }
+
+  // innerText leaves out hidden (display: none) content, so these only see what the user sees.
+  assertVisibleText(text) {
+    return cy.get('body').should(($body) => {
+      expect($body[0].innerText.replace(/\s+/g, ' ').includes(text), `"${text}" visible`).to.eq(true)
+    })
+  }
+
+  assertNoVisibleText(text) {
+    return cy.get('body').should(($body) => {
+      expect($body[0].innerText.replace(/\s+/g, ' ').includes(text), `"${text}" visible`).to.eq(false)
+    })
+  }
+
   selectedCategoryName() {
     return this.categorySelect().find('option:selected').invoke('text').then((text) => text.trim())
   }
@@ -331,6 +392,12 @@ class FaenaOfferPage {
   // Real choices only: the "Seleccionar" placeholder is left out.
   breedOptionNames() {
     return this.breedSelectAt(0).find('option').then(($options) =>
+      [...$options].map((option) => option.textContent.trim()).filter((name) => name !== 'Seleccionar'))
+  }
+
+  // Real choices only, mirror of breedOptionNames() (TC-AGT-049).
+  categoryOptionNames() {
+    return this.categorySelect().find('option').then(($options) =>
       [...$options].map((option) => option.textContent.trim()).filter((name) => name !== 'Seleccionar'))
   }
 

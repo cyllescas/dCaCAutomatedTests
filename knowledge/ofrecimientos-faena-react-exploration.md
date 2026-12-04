@@ -8,17 +8,22 @@ están en `ofrecimientos-migracion.md`.
 ## Navegación y bloqueos
 
 - Menús del cliente: `Operaciones`, `Precios`, `Consultas`, `Perfil`, `Comprar`, `Cotizar`.
-- `/operacion/faena/venta` ("Operaciones - Venta para faena") redirige a
+- `/operacion/faena/venta` ("Operaciones - Venta para faena"; corregido el 2026-12-01: el encabezado son dos `p`,
+  `Operaciones` y `Venta para faena`, sin guion) redirige a
   `/operacion/faena/venta/pendiente-publicacion` ("Pendientes de publicación"), con tarjetas de
   tropas (categoría, peso, raza, terminación, destino, sociedad, establecimiento, lote). La vista se
   alimenta con `GET https://api.dcac.ar/v1/MisOperaciones/faena` (HTTP 200); es evidencia de la UI,
   no un contrato para `cy.request()`.
-- El enlace `Cotizar` del menú deriva a `https://stage.dcac.ar/__dcac/login?` (legacy), y
+- El enlace `Cotizar` del menú deriva a `https://stage.dcac.ar/__dcac/login?` (legacy). Aclaración 2026-12-01
+  (`FL-AGT-009`, Representante con sesión legacy): `Cotizar` lleva a `/__dcac/venderHacienda`. El destino
+  `login?` del 2026-09-03 corresponde a una sesión sólo React, sin sesión legacy. Además,
   `/venderHacienda` en React da `ERROR 44`. La ruta directa **`/cotizar/faena`** sí abre el
   formulario React ("Cotizar tropa para Faena"), por eso la comparación funcional contra legacy
   no pudo ejecutarse (`/__dcac/venderHacienda` redirigió al login).
-- Pendiente de resolver: transferencia de autenticación React → legacy, o sesión autorizada que
-  entre a `Cotizar`, antes de comparar ambos formularios.
+- ~~Pendiente de resolver: transferencia de autenticación React → legacy, o sesión autorizada que
+  entre a `Cotizar`, antes de comparar ambos formularios.~~ Resuelto el 2026-12-01 en el sentido legacy → React:
+  login legacy → `DCP REACT` → esperar `Inicio` → `/cotizar/faena` (`TST-AGT-008`, `TST-AGT-011`). No se investigó
+  React → legacy, y los tests actuales no lo necesitan.
 
 ## Formulario React (`/cotizar/faena`)
 
@@ -28,19 +33,21 @@ están en `ofrecimientos-migracion.md`.
   aclaraciones. No se observó Tipo de Jaula ni Plazo de venta.
 - Envío vacío: `Este campo es obligatorio` y `Debe haber al menos una raza`.
 - Envío completo (Vaca gorda, Aberdeen Angus Negro, 50 cabezas, pesos 350/425/500, Feedlot, 45 días,
-  Consumo, Apto China No, Sin Encierre, desbaste 0, balanza Establecimiento, distancia 10 km):
+  Consumo, Apto China No, Sin Encierre, desbaste 0, balanza Establecimiento, distancia 10 km; hoy esta combinación
+  no se reproduce porque Balanza `Establecimiento` quita `#distancia`, ver `OQ-091`, cerrada):
   navega a `/cotizar/faena/tropa-creada` ("Cotización en Proceso", "Ir a Mis Operaciones");
   `POST /v1/MisOperaciones/faena/ofrecimiento` → 200.
 - Discrepancia `UNKNOWN`: `#dateCarga` mostró `04/09/2026` y la petición envió `2026-09-03`; no
-  fijarla como regla.
+  fijarla como regla. **Cerrada el 2026-12-04 con `OQ-092`:** `#dateCarga` se precarga con hoy + 2 días y no
+  puede vaciarse (comportamiento funcional vigente).
 
 ## Selectores observados
 
 | Elemento | Selector / patrón | Nota |
 | --- | --- | --- |
 | Sociedad / Establecimiento / Categoría | `#society`, `#establishment`, `#category` | Abren opciones (`[name="society"]`, etc.) |
-| Razas | contenedor `.sc-hynwKY`, texto `Seleccionar (máx. 3)` | Queda abierto: cerrarlo antes de otros clics |
-| Campos | `#quantity`, `#minWeight`, `#averageWeight`, `#maxWeight`, `#confinementDays`, `#dateCarga` (readonly, placeholder `Seleccionar`), `#desbaste`, `#distancia`, `#comentario` | Editables |
+| Razas | caja hermana de la etiqueta `.InputSelect-label` `Raza(s) de la tropa`; ítems `li`; quitar con `[title="Remover"]` | Con 0 razas muestra `Seleccionar (3 como máximo)`. Queda abierta: se cierra con un nuevo clic en la caja. Actualizado el 2026-12-01 (antes `.sc-hynwKY`, `Seleccionar (máx. 3)`; `TST-AGT-009`) |
+| Campos | `#quantity`, `#minWeight`, `#averageWeight`, `#maxWeight`, `#confinementDays`, `#dateCarga` (readonly; desde el 2026-12-01, precargada con hoy + 2, `OQ-092`), `#desbaste`, `#distancia` (no existe con Balanza `Establecimiento`, `OQ-091`), `#comentario` (máx. 500) | Editables |
 | Botones | `Feedlot`, `Consumo`, `No`, `Sin Encierre`, `Establecimiento`, `Cotizar Tropa` | Operativos |
 | Alta de sociedad | texto `+ Agregar nueva sociedad`, botones `Agregar Sociedad`/`Cancelar` | Formulario inline (Razón social, CUIT) |
 | Alta de establecimiento | texto `+ Agregar nuevo establecimiento`, botones `Agregar Establecimiento`/`Cancelar` | Formulario inline (Nombre) |
@@ -59,3 +66,19 @@ están en `ofrecimientos-migracion.md`.
 `artifacts/ofrecimientos-faena-react-tropa-creada.png`,
 `artifacts/ofrecimientos-faena-react-form-validation.png` y snapshots bajo `.playwright-mcp/`
 (`page-2026-09-03T16-*` y `T17-24/25-*`).
+
+## Actualización 2026-12-01 (rol Representante; ver `representante-exploration.md`, `MAP-AGT-005`)
+- El disparador de razas ahora dice `Seleccionar (3 como máximo)` y `.sc-hynwKY` ya no existe (`TST-AGT-009`). Los ítems son `li`, el chip se quita con `[title="Remover"]` y la lista se cierra con un nuevo clic en el disparador.
+- Balanza `Establecimiento` quita `#distancia` (el 2026-09-03 se completó distancia con esa balanza; `OQ-091`).
+- Nuevos mensajes de rango de pesos (`VAL-AGT-016`).
+- Aclaraciones: máximo 500.
+- Terminación `De Campo` deshabilita Días de encierre.
+- `#dateCarga` precargada con hoy + 2 (`OQ-092`, relacionada con la discrepancia `UNKNOWN` previa de la fecha).
+- Se conservan las observaciones del Cliente del 2026-09-03.
+
+## Actualización 2026-12-01 (tarde, Cypress; ver `representante-exploration.md`, `TST-AGT-011`)
+- Las etiquetas usan `.InputSelect-label` (`p` o `label`) y los mensajes de error existen en el DOM con `visibility: hidden` hasta que corresponden: contar sólo los visibles.
+- `Seleccionar (3 como máximo)` sólo se ve con 0 razas; el disparador es la caja al lado de la etiqueta `Raza(s) de la tropa`.
+- No verificado para el rol Cliente: la suite del Cliente no se ejecutó en esta iteración (no pasa por `DCP REACT`).
+  Estado al 2026-12-04: el POM ya está corregido (a76a6aa); queda pendiente correr la suite del Cliente en un
+  entorno de alta (`OQ-091`).

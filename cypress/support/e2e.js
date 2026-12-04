@@ -21,6 +21,9 @@ import { applyAuthGateCookie } from './helpers/auth_gate_helper'
 // Filters tests by tag (--env grepTags=@smoke); required by the npm test:* scripts.
 registerCypressGrep()
 
+// Capture only the app viewport: the Command Log can show navigated URLs, e.g. the DCP REACT handoff with tokens.
+Cypress.Screenshot.defaults({ capture: 'viewport' })
+
 // Temporary: pass the Google validation of stage with the cookie of the manual login (see auth_gate_helper.js).
 beforeEach(() => {
   applyAuthGateCookie()
