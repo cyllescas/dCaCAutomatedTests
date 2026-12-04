@@ -60,6 +60,25 @@ Estas preguntas deben resolverse con Producto, Desarrollo o una fuente funcional
 - `OQ-067`: En `https://cliente-php8-upgrade.dcac.ar/` (2026-10-21) el alta de sociedad del formulario legacy no se completa: al aceptar `#aceptarSug`, la petición `GET /MODULOS/modulo_gruposociedades/index.php?saveSociedad=1&...` devolvió HTTP 500 y la sociedad nueva no quedó seleccionada (el select sigue en "+ Nueva Sociedad"). Falla `TC-INV-015`; en stage ese caso pasa. ¿Es un defecto del ambiente php8-upgrade o una diferencia esperada? Estado `UNKNOWN` hasta analizarlo con Desarrollo. Evidencia: `artifacts/cypress/screenshots/ofrecimientos-invernada-sociedad-establecimiento.cy.js/` (TC-INV-015 failed). Además, ese ambiente devolvió 502/503 intermitentes al abrir `/__dcac/`.
 - `OQ-068`: En php8-upgrade el login abre en un popup (`#btn_login` → `#modalLogin`) y el campo de email pierde caracteres al tipear (p. ej. `dcac-73820@…` quedó `dca820@…`/`dac-73820@…`) por el foco del popup. La automatización espera la apertura del popup, tipea con delay y verifica el valor; ¿el comportamiento del campo es esperado? Relacionada con `OQ-042`.
 
+### Digitalización de venta de faena (DVEF)
+
+Detalle y evidencia en `knowledge/digitalizacion-faena-exploration.md`.
+
+- `OQ-DVEF-a`: ¿Alcanza el submenú Operaciones > Digitalizar Venta > Faena como ingreso "por header"? En React, "Faena" y "Nueva Operación" también llevan a `/digitalizar/faena`.
+- `OQ-DVEF-b`: Los beneficios son una pantalla en línea que reaparece en cada ingreso, no un modal como dice el ticket.
+- `OQ-DVEF-c`: ¿Cómo varía por sociedad el costo del 1.00 %? No verificable con una sola cuenta.
+- `OQ-DVEF-d`: El canal observado es "Digitalización de venta", no "Directo / Consignataria / …".
+- `OQ-DVEF-e`: **Respondida por observación (2026-12-04, #123055):** un alta con "A retirar" va a "A cargar" (cliente) / Tropas a Cargar (Admin), igual que "Puesto en planta" + coordinar No.
+- `OQ-DVEF-f`: **Respondida (usuario + observación, 2026-12-04):** sólo Admin cancela (Eliminar → Dar de baja / No Concretada). Las tarjetas del cliente en Vendidas y A cargar sólo ofrecen "Contactar Atención al Cliente" (#123053, #123054).
+- `OQ-DVEF-g`: ¿Cuándo ocurre la confirmación al comprador por admin si con flete dCaC la tropa pasa directo a Vendidas?
+- `OQ-DVEF-h`: **Respondida (usuario, 2026-12-04):** la fecha de carga puede ser anterior al día de hoy.
+- `OQ-DVEF-i`: Razón Social incluye una opción "undefined" y nombres duplicados.
+- `OQ-DVEF-j`: ¿Son esperados los topes de 4 dígitos en Cabezas/Peso y 2 en Plazo? ¿El precio debería aceptar decimales?
+- `OQ-DVEF-k`: "Este campo es obligatorio" en Razón Social persiste al elegir la sociedad la primera vez. Relacionada con `OQ-049`.
+- `OQ-DVEF-l` (2026-12-04): **Respondida.** El cliente ve las tropas de la sociedad con la que opera; las de prueba no aparecían porque se hicieron con otra sociedad de la cuenta. La pestaña "Vendidas" sólo se muestra cuando tiene tropas.
+- `OQ-DVEF-o` (2026-12-04): "+ Crear Nueva matrícula" acepta un CUIT con dígito verificador inválido (`20-12345678-0`) y crea la matrícula. ¿Es esperado? Quedó creada en stage "QA DVEF validacion".
+- `OQ-DVEF-m` (2026-12-04): **Posible defecto, ticket t26099.** Los listados de Admin muestran "Precio: $0 Final" aunque la UI envía `precio: 1500`; aparece al editar y guardar desde Admin.
+
 ## Respondidas / superadas
 
 | ID | Respuesta (fuente) |
