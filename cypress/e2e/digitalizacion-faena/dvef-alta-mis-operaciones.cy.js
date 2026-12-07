@@ -8,7 +8,6 @@
 // by the user on 2026-12-04, and in the client's Mis Operaciones when DVEF_SELLER_SOCIETY fixes the seller
 // society (the client sees the tropas of the society it operates with, OQ-DVEF-l).
 // Not automated (reasons from the approved plan):
-// - DVEF-006-03 (canal "Directo / Consignataria / …"): blocked_by_open_question, OQ-DVEF-d.
 // - DVEF-007-01 (confirmación al comprador por admin): missing_observed_selector, OQ-DVEF-g.
 // - DVEF-007-02 (cancelar venta desde el cliente): blocked_by_open_question, OQ-DVEF-f.
 // - DVEF-007-03 desde Tropas Cargadas: missing_authorized_data (las ventas del test no llegan a Cargadas;
@@ -49,7 +48,7 @@ describe('DVEF alta con flete a cargo de dCaC @faena @digitalizacion @dvef @regr
     prepareSale(this)
   })
 
-  it('DVEF-005-01 / DVEF-006-01 / DVEF-008-01 / DVEF-008-02: alta con flete dCaC muestra éxito, se ve en Vendidas del cliente y de Admin con el cartel de digitalización y su legajo tiene comisión 1', () => {
+  it('DVEF-005-01 / DVEF-006-01 / DVEF-008-01 / DVEF-008-02: alta con flete dCaC muestra éxito, se ve en Vendidas del cliente y de Admin con el cartel de digitalización y su legajo y su tarjeta tienen la comisión del cartel', () => {
     openStep2()
     fillStep2({ coordinateTrip: true })
     submitAndCaptureId()

@@ -1,7 +1,5 @@
 // DVEF-01 — Ingreso, beneficios y condiciones (specs/digitalizacion-faena.md).
-// Not automated (reasons from the approved plan):
-// - DVEF-001-02 (standalone header button mentioned by the ticket): blocked_by_open_question, OQ-DVEF-a.
-// - DVEF-001-03 (commission variation by society): blocked_by_open_question, OQ-DVEF-c.
+// The commission in the conditions text is read, not fixed: it is the one configured in Admin (OQ-DVEF-c).
 import { credentialsFor, skipWhenCredentialsAreMissing } from '../../support/helpers/login_helper'
 import {
   DVEF_TEXTS,

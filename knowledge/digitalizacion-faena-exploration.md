@@ -92,30 +92,74 @@ canceló ninguna. Los identificadores no se registran aquí.
 
 ## Preguntas abiertas (OQ-DVEF)
 
-- `OQ-DVEF-a` — El ticket menciona ingreso por "header" además de Operaciones; en legacy no hay botón
-  independiente. ¿Alcanza el submenú? En React, "Faena" y "Nueva Operación" también apuntan a
-  `/digitalizar/faena`: ¿intencional?
-- `OQ-DVEF-b` — El ticket habla de "modal" de beneficios; la UI es una pantalla en línea que reaparece
-  en cada ingreso. ¿Es lo esperado?
+> Estado al 2026-12-07: las preguntas abiertas f, g, j, o, p, q y r quedan para verificar con producto
+> (indicado por el usuario). Ninguna bloquea la suite actual.
+
+- `OQ-DVEF-a` — **Respondida (2026-12-07).** El ticket menciona ingreso por "header" además de
+  Operaciones; en legacy no hay botón independiente. Según el usuario no hay botón aparte y el único
+  acceso es Operaciones > Digitalizar Venta > Faena. Observado el 2026-12-07 en el header React: sólo
+  ese link apunta a `/digitalizar/faena`; MAG > "Nueva Operación" y el título "Faena" llevan a
+  `/operacion/faena/venta/vendido` (el 2026-11-24 apuntaban a `/digitalizar/faena`).
+- `OQ-DVEF-b` — **Respondida (2026-12-07).** El ticket habla de "modal" de beneficios; la UI es una
+  pantalla en línea que reaparece en cada ingreso. Según el usuario, los beneficios son esa página, no un
+  modal: es lo esperado.
 - `OQ-DVEF-c` — Texto observado: "Digitalizar la operación tiene un costo total del 1.00% en todo
   concepto sobre el importe de venta." / "Los atrasos en el pago por parte del comprador generarán un
   ajuste comercial correspondiente." / "Al continuar, aceptás los términos y condiciones de este
   producto específico." ¿Cómo varía por sociedad? No verificable con una sola cuenta.
-- `OQ-DVEF-d` — Canal observado "Digitalización de venta", no "Directo / Consignataria / …" como dice
-  el ticket.
-- `OQ-DVEF-e` — ¿"Flete propio" = "Puesto en planta" + coordinar No? ¿A qué estado va "A retirar"? (No
-  se creó.)
-- `OQ-DVEF-f` — ¿Dónde y quién cancela una venta digitalizada? No hay acción del lado cliente.
+  (2026-12-07, indicado por el usuario) La comisión es fija por sociedad y se cambia **desde Admin**, no
+  desde el formulario; el cartel de beneficios dice 1%. El usuario cambió una sociedad para que tenga 5%.
+  Pendiente: crear digitalizaciones con distintas sociedades y ver dónde se refleja el valor (cartel,
+  tarjeta "Gastos Comerciales", legajo "Comisión").
+  Sociedad con 5% según el usuario: "Herzog, Dach and Prohaska". Observado el 2026-12-07 ~16:00 (cliente
+  USER_CLIENT, después del cambio en Admin): el cartel de beneficios dice **"…un costo total del 0% en todo
+  concepto…"** (a las ~14:00 decía 1.00%, `dvef-ingreso.cy.js` pasó). El cartel aparece antes de elegir
+  sociedad. No se creó ninguna venta. Evidencia: `artifacts/dvef-11-beneficios-comision-cliente.png`.
+  Mismo día, con otro usuario cliente indicado por el usuario (cuenta de prueba de mailnesia; no se guarda
+  aquí): su menú legacy **no** tiene "Digitalizar Venta" (`#digitalizacion_faena_menu` ausente), pero entrando
+  a React `/digitalizar/faena` (vía el link con token "DCP REACT") el cartel dice **"…un costo total del
+  5.00%…"**, y su Razón Social incluye "Herzog, Dach and Prohaska" (10 sociedades). El cartel se muestra
+  antes de elegir sociedad, así que el % depende de la cuenta, no de la sociedad elegida (a confirmar).
+  Evidencia: `artifacts/dvef-11-beneficios-5-porciento.png`.
+  **Corrección (2026-12-07 ~16:07):** el cartel arranca en "0%" y unos segundos después muestra el valor real
+  (muestreo cada 1 s con USER_CLIENT: `- - - - - 0% 5.00% 5.00% …`). El "0%" anterior fue una lectura
+  temprana. Hoy USER_CLIENT también ve **5.00%** (a las ~14:00 veía 1.00%): el cambio hecho en Admin afecta
+  el cartel antes de elegir sociedad. Los tests que esperan 1.00% (DVEF-001-03) y "Comisión: 1" (DVEF-008-01)
+  van a fallar mientras siga en 5%.
+  Con la cuenta de mailnesia, "Finalizar" respondió **401 "No tiene permisos para acceder a esta ruta"**
+  (`POST /v1/faena/digitalizada`): no se creó la venta. Su token es de otro perfil (sin `cliente_id`).
+  **Venta #123259 (2026-12-07, USER_CLIENT, sociedad de `DVEF_SELLER_SOCIETY`, flete dCaC, autorizada):**
+  cartel "5.00%" → tarjeta del cliente "Gastos Comerciales 5 %" → legajo Admin "Comisión: 5" (en la sección
+  del vendedor; el legajo también muestra "Comisión: 0" en la del comprador). La comisión de la venta
+  sigue a la configurada para la cuenta.
+  (2026-12-07) El usuario decidió no seguir investigando si la comisión va por usuario o por sociedad ("lo
+  dejemos así"). Queda abierto: por qué el cartel (previo a elegir sociedad) muestra el mismo % que se cobra.
+- `OQ-DVEF-d` — **Respondida (2026-12-07, criterio del usuario).** Canal observado "Digitalización de
+  venta", no "Directo / Consignataria / …" como dice el ticket. Según el usuario es correcto que el canal
+  diga "Digitalización de venta"; "Consignataria operadora" es un dato aparte que indica quién interviene
+  en la compra/venta y su nombre (bloque propio en la tarjeta, `artifacts/dvef-06-vendidas-card.png`).
+- `OQ-DVEF-e` — **Respondida (2026-12-04 por observación; 2026-12-07 por el usuario).** ¿"Flete propio" =
+  "Puesto en planta" + coordinar No? ¿A qué estado va "A retirar"? Según el usuario, el flete es por fuera:
+  con coordinar = Sí lo organiza dCaC; con No, se hace cargo el vendedor. "A retirar" (#123055) quedó en
+  A cargar del cliente y en Admin FAENA > Tropas a Cargar (ver DVEF-005-03 del plan).
+- `OQ-DVEF-f` — ¿Dónde y quién cancela una venta digitalizada? No hay acción del lado cliente. (2026-12-07)
+  El usuario la consultó y espera respuesta.
 - `OQ-DVEF-g` — El ticket pide confirmación del comprador por admin, pero con flete dCaC la tropa pasó
   directo a Vendidas. ¿Cuándo ocurre la confirmación?
-- `OQ-DVEF-h` — En el datepicker de Fecha de carga los días pasados se ven habilitados. ¿Se permite
-  fecha de carga pasada?
-- `OQ-DVEF-i` — Razón Social incluye una opción con texto literal "undefined" y nombres duplicados.
+- `OQ-DVEF-h` — **Respondida (2026-12-04, confirmada 2026-12-07).** En el datepicker de Fecha de carga los
+  días pasados se ven habilitados. Según el usuario, se permite una fecha de carga pasada.
+- `OQ-DVEF-i` — **Resuelta (2026-12-07).** El 2026-12-07 la lista de Razón Social del cliente no tuvo
+  "undefined" ni duplicados; el usuario lo da por solucionado (si reaparece, se reporta). Original: Razón Social incluye una opción con texto literal "undefined" y nombres duplicados.
   ¿Defecto de datos o de UI?
 - `OQ-DVEF-j` — ¿Son esperados los topes de 4 dígitos en Cabezas y Peso, y de 2 en Plazo (con
-  `max=100`)? ¿El precio debería aceptar decimales?
+  `max=100`)? ¿El precio debería aceptar decimales? (2026-12-07) El usuario cree que el precio, al ser
+  por kilo, podría aceptar decimales, pero lo está consultando: sigue abierta y los límites se mantienen
+  como caracterización.
 - `OQ-DVEF-k` — "Este campo es obligatorio" en Razón Social persistió al elegir la sociedad la primera
-  vez y se limpió al volver a elegirla. Relacionada con `OQ-049`.
+  vez y se limpió al volver a elegirla. Relacionada con `OQ-049`. **Reproducido el 2026-12-07** (cliente,
+  "Siguiente" con Paso 1 vacío → elegir "Cole, Zemlak and Adams": el aviso sigue; elegirla de nuevo: se
+  va). Reportado por el usuario como defecto el 2026-12-07: ticket **T26123**. Evidencia:
+  `artifacts/dvef-10-aviso-razon-social-persiste.png`.
 - `OQ-DVEF-l` — **Respondida (2026-12-04).** No es defecto: el cliente ve en Mis Operaciones las tropas de la
   sociedad con la que opera (indicado por el usuario). Las ventas de prueba anteriores se hicieron con otra
   sociedad de la cuenta y por eso no aparecían. La #123037, hecha con otra sociedad, sí aparece en la pestaña
@@ -196,3 +240,47 @@ Ventas creadas por Cypress ese día (autorizado): #122797 y #122841 (Puesto en p
   (DVEF-07, DVEF-08).
 - Alta con "A retirar"; "+ Crear Nueva matrícula" / "+ Crear Nuevo establecimiento"; acceso sin sesión
   o con otros roles.
+
+## Exploración del 2026-12-07 — Digitalizar desde No concretadas (cliente)
+
+Usuario: USER_TRANSPORTES (indicado por el usuario: tiene tropas no concretadas). Playwright MCP, sin
+finalizar ninguna venta (no se creó nada).
+
+- `FL-DVEF-004` — Digitalizar desde una tropa no concretada.
+  1. React `/operacion/faena/venta/no-concretado` (Mis Operaciones > Venta para faena > pestaña "No
+     concretadas", `a[href="/operacion/faena/venta/no-concretado"]`). Había 5 tropas (#86943, #77260,
+     #75004, #12960, #11525).
+  2. Cada tarjeta muestra "¿Cerraste esta venta por fuera de deCampoaCampo?" y un `button` "Digitalizar
+     Venta" (sin id; clases styled-components). Ubicarlo por texto dentro de la tarjeta del `#<id>`.
+  3. Click → `/digitalizar/faena` (sin id de tropa en la URL) → pantalla de beneficios (igual que
+     FL-DVEF-001) → "Continuar".
+  4. Paso 1 precargado con los datos de la tropa (#86943: tarjeta "Novillitos | 370 Kg | Brangus Negro |
+     Feedlot | Consumo", sociedad "Herzog, Dach and Prohaska", establecimiento "Huel, Moen and Nicolas",
+     Tartagal, Salta):
+     - `#society` = sociedad, `#establishment` = establecimiento, Provincia/Partido completados,
+       `#category` = Novillitos, `#weight` = 370, `#race` = Brangus Negro; Terminación "Feedlot",
+       Destino "Consumo" y ¿Es apto China? "Sí" marcados (fondo `rgb(195, 222, 236)`).
+     - `#confinementDays` = 90 (precargado; la tarjeta dice "Encierre: Sin encierre"). Corregido el
+       2026-12-07: en la primera lectura se informó vacío por error (se había sobrescrito al completarlo).
+     - **Vacío:** `#heads` (Cabezas; la tarjeta muestra "J. Doble", no cantidad).
+     - Todos los campos precargados quedan **editables** (ninguno deshabilitado).
+  5. Con Cabezas y Días de encierre vacíos (este último borrado a mano), "Siguiente" no avanza y muestra
+     "Este campo es obligatorio" bajo `#heads` y bajo `#confinementDays` (2026-12-07). Evidencia:
+     `artifacts/dvef-09-obligatorios-no-concretada.png`.
+  6. Paso 2 (tras completar Cabezas = 10 y Días de encierre = 0): resumen con los datos del Paso 1; **nada
+     precargado** (matrícula, establecimiento faenador, precio, plazo, tipo de jaula y fechas vacíos;
+     "+ IVA", "Kilo Carne" y "Puesto en planta" preseleccionados como en el alta normal). No se finalizó.
+  - Evidencia: `artifacts/dvef-09-no-concretadas-cliente.png`, `artifacts/dvef-09-precarga-paso1-86943.png`,
+    `artifacts/dvef-09-paso2-desde-no-concretada-86943.png`.
+
+- `OQ-DVEF-p` — ¿Cabezas debería precargarse desde la tropa? (Vacío aunque la tropa existe; la tarjeta no
+  muestra cantidad. Días de encierre sí se precarga.) (2026-12-07) Según el usuario, puede que la tropa no tenga ese dato
+  cargado; lo revisa con producto. No bloqueante: el test completa Cabezas si viene vacío (DVEF-009-03). (2026-12-07) Indicación del usuario: si no vienen, el test
+  los completa. Sigue abierto si deberían precargarse.
+- `OQ-DVEF-q` — ¿Los datos precargados deben poder editarse? (Hoy son editables.)
+- `OQ-DVEF-s` — **Defecto confirmado por el usuario (2026-12-07), ticket T26121.** Desde No concretadas,
+  la tropa #86943 dice "Encierre: Sin encierre" en la tarjeta, pero el formulario precarga Días de encierre
+  = 90. Debe traer lo que tiene la tropa. Evidencia: `artifacts/dvef-09-precarga-paso1-86943.png`.
+- `OQ-DVEF-r` — Al finalizar, ¿qué pasa con la tropa no concretada original: sale de No concretadas, pasa a
+  Vendidas/A cargar con el mismo `#id` o se crea una tropa nueva? (No verificado: requiere finalizar y crea
+  datos reales.)

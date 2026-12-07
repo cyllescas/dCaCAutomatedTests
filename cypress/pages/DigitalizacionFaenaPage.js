@@ -56,7 +56,10 @@ const REACT_SELECTORS = {
 const REACT_TEXTS = {
   benefitsHeadline: 'Ya tenés las condiciones de tu venta acordada con el comprador',
   benefitsBlocks: ['deCampoLogística', 'deCampoPagos', 'deCampoDigital'],
-  conditions: 'Digitalizar la operación tiene un costo total del 1.00% en todo concepto sobre el importe de venta.',
+  // The percentage is the commission configured in Admin (OQ-DVEF-c): it is read, not fixed. The banner
+  // first shows "0%" while it loads and then the real value (observed 2026-12-07).
+  conditionsPrefix: 'Digitalizar la operación tiene un costo total del ',
+  conditionsSuffix: '% en todo concepto sobre el importe de venta.',
   continue: 'Continuar',
   formTitle: 'Digitalización de Venta',
   required: 'Este campo es obligatorio',
@@ -185,15 +188,21 @@ function reactActions({ action, payload, s, t }) {
 
     // Benefits screen and header entry
     // The block names also exist as hidden links of the side menu, so require a VISIBLE element with the text.
+    // Yields the commission shown in the conditions text, as a number (e.g. 5 for "5.00%").
     assertBenefits: () => {
       cy.contains(t.benefitsHeadline, { timeout: TIMEOUT }).should('be.visible')
-      cy.contains(t.conditions).should('be.visible')
-      return cy.get('body', { timeout: TIMEOUT }).should(($body) => {
+      cy.get('body', { timeout: TIMEOUT }).should(($body) => {
         t.benefitsBlocks.forEach((text) => {
           const visible = leavesWithText($body, text).filter(':visible')
           expect(visible.length, 'visible "' + text + '"').to.be.greaterThan(0)
         })
       })
+      // A non-zero percentage: "0%" is the value shown while the commission loads.
+      const conditions = new RegExp(escapeRe(t.conditionsPrefix) + '(\\d+(?:\\.\\d+)?)' + escapeRe(t.conditionsSuffix))
+      return cy.contains(conditions, { timeout: TIMEOUT })
+        .should(($el) => expect(Number(conditions.exec(textOf($el[0]))[1]), 'loaded commission').to.be.greaterThan(0))
+        .should('be.visible')
+        .then(($el) => Number(conditions.exec(textOf($el[0]))[1]))
     },
     continueBenefits: () => {
       cy.contains('div', exact(t.continue), { timeout: TIMEOUT }).click()

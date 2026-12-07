@@ -3,7 +3,7 @@
 - Feature: `digitalizacion-faena`
 - Ambiente: `https://stage.dcac.ar/` (ingreso) → `https://react-stage.dcac.ar/digitalizar/faena` (formulario React)
 - Estado: APROBADO (aprobación humana confirmada por el usuario el 2026-12-04)
-- Trazabilidad: `config/digitalizacion-faena.yaml`, `specs/digitalizacion-faena-cases.md`, `knowledge/digitalizacion-faena-exploration.md` (`FL-DVEF-001..003`, `VAL-DVEF-001..007`, `MAP-DVEF-001..004`, `TST-DVEF-001..003`, `OQ-DVEF-a..k`)
+- Trazabilidad: `config/digitalizacion-faena.yaml`, `specs/digitalizacion-faena-cases.md`, `knowledge/digitalizacion-faena-exploration.md` (`FL-DVEF-001..003`, `VAL-DVEF-001..007`, `MAP-DVEF-001..004`, `TST-DVEF-001..003`, `FL-DVEF-004`, `OQ-DVEF-a..r`)
 - Rol: cliente vendedor y admin. Cypress usa `TEST_CLIENT_USERNAME`/`TEST_CLIENT_PASSWORD` y `TEST_ADMIN_USERNAME`/`TEST_ADMIN_PASSWORD`; la exploración con Playwright MCP usa `USER_CLIENT`/`USER_ADMIN` con `PASSWORD`. Admin verifica DVEF-006 y DVEF-008.
 - Precondición común: sesión cliente con `loginWithSession`, cookie del gate de stage vigente y estado fresco (sin borrador abierto). Datos (sociedad con ≥1 establecimiento, matrícula, frigorífico) elegidos en runtime.
 - Exploración: 2026-11-24, stage, rol client, Playwright MCP.
@@ -20,11 +20,11 @@ Resultado: navega a `react-stage.dcac.ar/digitalizar/faena` y muestra la pantall
 ### DVEF-001-02 — Ingreso desde el header React
 Tipo: navigation. Prioridad: Medium.
 1. Estando en react-stage, abrir `#menu` > Operaciones > Digitalizar Venta > Faena.
-Resultado: `/digitalizar/faena` con beneficios. Automatizable. El botón de header independiente que menciona el ticket: No automatizable (blocked_by_open_question, OQ-DVEF-a).
+Resultado: `/digitalizar/faena` con beneficios. Automatizable. Actualizado el 2026-12-07 (OQ-DVEF-a respondida): no hay botón de header independiente; el único acceso es Operaciones > Digitalizar Venta > Faena.
 
 ### DVEF-001-03 — Contenido de beneficios y mensaje de condiciones
 Tipo: positive. Prioridad: High.
-Resultado: se ven "Ya tenés las condiciones de tu venta acordada con el comprador", deCampoLogística, deCampoPagos, deCampoDigital y "Digitalizar la operación tiene un costo total del 1.00% en todo concepto sobre el importe de venta."; al activar "Continuar" aparece el encabezado "Digitalización de Venta". Automatizable (texto observado). Variación de la comisión por sociedad: No automatizable (blocked_by_open_question, OQ-DVEF-c).
+Resultado: se ven "Ya tenés las condiciones de tu venta acordada con el comprador", deCampoLogística, deCampoPagos, deCampoDigital y "Digitalizar la operación tiene un costo total del <N>% en todo concepto sobre el importe de venta."; al activar "Continuar" aparece el encabezado "Digitalización de Venta". Automatizable. Actualizado el 2026-12-07 (aprobado por el usuario, OQ-DVEF-c): <N> es la comisión configurada en Admin y cambia si se la modifica (observado 1.00% y 5.00%), así que no se fija: el test lee el valor una vez cargado (el cartel muestra "0%" mientras carga) y lo usa en DVEF-008-01.
 
 ## DVEF-02 — Paso 1: Nueva venta
 
@@ -151,8 +151,9 @@ Resultado: fila `#fila_<id>` (id capturado en runtime) con el cartel "DIGITALIZA
 ### DVEF-006-02 — Flete propio queda en Tropas a Cargar
 Tras DVEF-005-02: el cliente queda en `/operacion/faena/venta/a-cargar`; en Admin, FAENA > Tropas a Cargar muestra la fila con el cartel "DIGITALIZACIÓN" y los mismos datos. Automatizable.
 
-### DVEF-006-03 — Canal "Directo / Consignataria / …"
-No automatizable (blocked_by_open_question, OQ-DVEF-d). Se observó "Digitalización de venta".
+### DVEF-006-03 — Canal comercial y consignataria operadora
+Tipo: positive. Prioridad: Medium. Actualizado el 2026-12-07 (aprobado por el usuario, OQ-DVEF-d respondida).
+Tras DVEF-005-01/02/03: la tarjeta del cliente muestra "Canal Comercial" "Digitalización de venta" y, en un bloque aparte, "Consignataria operadora" con el nombre de la consignataria (no se fija cuál). Automatizable (se verifica dentro de la aserción de la tarjeta de DVEF-006).
 
 ## DVEF-07 — Confirmación al comprador y cancelar venta
 
@@ -171,14 +172,66 @@ Desde Tropas Cargadas: mismo flujo, probado a mano con #122715 y #120856; No aut
 
 ## DVEF-08 — Comisión y legajo (stretch)
 
-### DVEF-008-01 — Comisión en el legajo admin
-Resultado observado (2026-12-04): el legajo de la venta con flete dCaC muestra "Comisión: 1". Automatizable como lectura sobre DVEF-008-02 (antes se leía "Gastos Comerciales 1 %" en la tarjeta del cliente, bloqueada por OQ-DVEF-l); variación por sociedad bloqueada (OQ-DVEF-c).
+### DVEF-008-01 — Comisión de la venta = comisión del cartel
+Actualizado el 2026-12-07 (aprobado por el usuario, OQ-DVEF-c). La venta con flete dCaC queda con la comisión que mostró el cartel de beneficios: "Gastos Comerciales <N> %" en la tarjeta del cliente (Vendidas) y "Comisión: <N>" en el legajo admin (sección del vendedor). Observado con la venta #123259: 5.00% → "5 %" → "Comisión: 5". Automatizable sobre DVEF-006-01 y DVEF-008-02. Si la comisión va por usuario o por sociedad queda sin investigar (decisión del usuario).
 
 ### DVEF-008-02 — Legajo admin de la venta digitalizada
 Tipo: positive/data-integrity. Prioridad: High. Complemento de DVEF-006-01 (aprobado por el usuario el 2026-12-04).
 1. Con sesión admin, escribir el id de tropa en el buscador global y presionar Enter.
 2. Elegir la opción "Faena".
 Resultado: se abre el legajo con "Lote en: Vendidas", "#<id>", "Flete coordinado" y "Comisión: 1". Automatizable.
+
+## DVEF-09 — Digitalizar desde una tropa no concretada (cliente)
+
+**Estado: APROBADO por el usuario el 2026-12-07 (DVEF-009-01 a 04 y 06; 05 bloqueado).** Exploración: 2026-12-07, stage, usuario de transportes
+(`USER_TRANSPORTES`), Playwright MCP (`FL-DVEF-004`). Indicación del usuario: si la tropa no trae un dato
+obligatorio (Cabezas, Días de encierre), el test lo completa.
+Alcance de esta etapa (usuario, 2026-12-07): verificar que los datos que la tropa sí tiene cargados lleguen
+bien al formulario; los faltantes (p. ej. Cabezas) se completan y quedan para revisar con producto (OQ-DVEF-p,
+q, r). Días de encierre no se compara con la tarjeta (defecto T26121).
+Precondición: sesión con `user_transportes`/`password` (Cypress env, ya mapeados en `cypress.config.js`); la
+pestaña "No concretadas" tiene al menos una tarjeta. La tropa se elige en runtime (primera tarjeta); no se
+fija ningún id.
+
+### DVEF-009-01 — Botón "Digitalizar Venta" en No concretadas
+Tipo: positive. Prioridad: High.
+1. Ir a Mis Operaciones > Venta para faena > "No concretadas" (`/operacion/faena/venta/no-concretado`).
+Resultado: cada tarjeta muestra "¿Cerraste esta venta por fuera de deCampoaCampo?" y el botón "Digitalizar
+Venta". Automatizable.
+
+### DVEF-009-02 — El Paso 1 se precarga con los datos de la tropa
+Tipo: positive/data-integrity. Prioridad: High.
+1. En la primera tarjeta, leer sociedad, establecimiento, categoría, peso, raza, terminación y destino.
+2. Click en "Digitalizar Venta" → pantalla de beneficios → "Continuar".
+Resultado: `/digitalizar/faena`, Paso 1 con `#society`, `#establishment`, `#category`, `#weight`, `#race`
+iguales a la tarjeta, Provincia/Partido completos, y Terminación y Destino de la tarjeta marcados. Si la
+terminación no es "De Campo", `#confinementDays` viene con valor (observado: 90; no se compara con la
+tarjeta, que no muestra días).
+Automatizable.
+
+### DVEF-009-03 — Completar lo que falta y pasar al Paso 2
+Tipo: positive. Prioridad: Medium.
+1. Tras DVEF-009-02, si `#heads` está vacío, completarlo; si `#confinementDays` está habilitado y vacío,
+   completarlo (indicación del usuario, 2026-12-07).
+2. "Siguiente".
+Resultado: Paso 2 con el resumen de la tropa (sociedad, cabezas, categoría, peso, raza, terminación,
+destino) y Datos del comprador / Condiciones / Logística vacíos ("+ IVA", "Kilo Carne", "Puesto en planta"
+preseleccionados). No se finaliza. Automatizable.
+
+### DVEF-009-04 — Datos precargados editables
+Tipo: characterization. Prioridad: Low. Tras DVEF-009-02, los campos precargados no están deshabilitados.
+Automatizable como caracterización (OQ-DVEF-q, sin regla confirmada).
+
+### DVEF-009-06 — Cabezas y Días de encierre vacíos son obligatorios
+Tipo: negative. Prioridad: Medium. Observado el 2026-12-07.
+1. Tras DVEF-009-02, dejar `#heads` vacío y borrar `#confinementDays` (si está habilitado).
+2. "Siguiente".
+Resultado: no pasa al Paso 2; "Este campo es obligatorio" bajo Cabezas y bajo Días de encierre.
+Automatizable.
+
+### DVEF-009-05 — Finalizar y destino de la tropa original
+No automatizable por ahora (blocked_by_open_question, OQ-DVEF-r; además crea una venta real y consume
+una de las pocas tropas no concretadas del usuario: requiere autorización).
 
 ## Navegación y permisos
 
@@ -204,7 +257,7 @@ Automate only after human approval. Observed selectors only.
 
 **Entry**
 - Legacy: `a.operaciones_menu` (click), then hover `#digitalizacion_faena_menu`, then `#submenu_digitalizacion_faena a` (text `Faena`, href contains `react-stage.dcac.ar/digitalizar/faena?token=`).
-- React header: `#menu`, link `a[href="/digitalizar/faena"]`.
+- React header: `#menu`, link `a[href="/digitalizar/faena"]` with text "Faena" (DVEF-001-02).
 - Benefits: texts `Ya tenés las condiciones de tu venta acordada con el comprador`, `Digitalizar la operación tiene un costo total del 1.00% en todo concepto sobre el importe de venta.`; `cy.contains('div','Continuar')`; heading `h1` `Digitalización de Venta`.
 
 **Step 1**
@@ -234,7 +287,7 @@ Automate only after human approval. Observed selectors only.
 **Success and Mis Operaciones**
 - Texts `Datos guardados correctamente`, `ya podés ver la tropa en Mis Operaciones`; `cy.contains('p','Finalizar')`.
 - Routes `/operacion/faena/venta/vendido`, `/operacion/faena/venta/a-cargar`.
-- Client card (not verified since 2026-12-04, OQ-DVEF-l): `cy.contains('#<id>')` and its ancestor card; texts `Canal Comercial`, `Digitalización de venta`, `Coordinado por dCaC`, `Gastos Comerciales`.
+- Client card (not verified since 2026-12-04, OQ-DVEF-l): `cy.contains('#<id>')` and its ancestor card; texts `Canal Comercial`, `Digitalización de venta`, `Consignataria operadora` (followed by a name, DVEF-006-03), `Coordinado por dCaC`, `Gastos Comerciales`.
 
 **Admin (observed 2026-12-04, primary origin, no cy.origin)**
 - Session: `loginWithSession(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD, 'admin', { landingPath: '/', validatePath: '/' })` after `cy.visit('/__dcac/?logout')`.
@@ -270,6 +323,13 @@ Automate only after human approval. Observed selectors only.
 - Listings `/?dadas_de_baja&secc=f&tit=11`, `/?no_concretadas&secc=f&tit=12`. Dialogs handled with `cy.on('window:confirm' / 'window:alert')`.
 
 DVEF-007-01, DVEF-007-02 and the cases marked blocked stay unautomated until the OQs are resolved.
+
+**No concretadas (DVEF-09, observed and approved 2026-12-07)**
+- Tab link `a[href="/operacion/faena/venta/no-concretado"]` (or visit the route). Cards located like the other tabs: ancestor of the `#<id>` text that holds `Canal Comercial`.
+- Card button: `button` with exact text `Digitalizar Venta` inside the card (no id; do not use `sc-*` classes). Card text: `¿Cerraste esta venta por fuera de deCampoaCampo?`.
+- After Continuar: same Step 1 selectors; selected toggles have background `rgb(195, 222, 236)` (MAP-DVEF-003).
+- New spec `cypress/e2e/digitalizacion-faena/dvef-no-concretadas.cy.js`; extend `FaenaSalesOperationsPage` with the `no-concretado` route and the card button; helpers in `digitalizacion_faena_helper.js`.
+- Credentials: `credentialsFor('user_transportes', 'password')`; skip when missing.
 
 **Data required**
 - Env `TEST_CLIENT_USERNAME`/`TEST_CLIENT_PASSWORD` and `TEST_ADMIN_USERNAME`/`TEST_ADMIN_PASSWORD` (Cypress), the gate cookie, a client account with a society that has ≥1 establishment, and buyer/plant search terms that return results.

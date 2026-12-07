@@ -19,7 +19,8 @@ const TEXTS = {
   digitalizationTag: 'DIGITALIZACIÓN',
   soldState: 'Lote en: Vendidas',
   coordinatedFreight: 'Flete coordinado',
-  commissionPattern: 'Comisión:\\s*1(?!\\d)',
+  // Followed by the commission shown in the client's benefits banner (OQ-DVEF-c, not fixed).
+  commissionLabel: 'Comisión:',
   deleteConfirm: (id) => `¿Desea eliminar la tropa #${id} de los listados de Faena?`,
   noConcretadaConfirm: '¿Está seguro de pasar la tropa a No Concretedas?',
   droppedAlert: (id) => `La tropa #${id} se ha pasado a "Dadas de Baja".`,

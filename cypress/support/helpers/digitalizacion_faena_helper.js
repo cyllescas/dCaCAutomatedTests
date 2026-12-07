@@ -6,7 +6,7 @@ import DigitalizacionFaenaPage, { DIGITALIZACION_PATH } from '../../pages/Digita
 import FaenaSalesOperationsPage from '../../pages/FaenaSalesOperationsPage'
 import AdminDigitalizedSalesPage from '../../pages/AdminDigitalizedSalesPage'
 import { loginWithSession, verifyLoginSuccessAsAdmin } from './login_helper'
-import { DVEF_SALE, dvefDates, dvefMarker, dvefPastLoadDay, dvefSearchTerms, dvefSellerSociety } from '../data/digitalizacion_faena_data'
+import { DVEF_CONFINEMENT_DAYS, DVEF_DESTINATIONS, DVEF_TERMINATIONS, DVEF_SALE, dvefDates, dvefMarker, dvefPastLoadDay, dvefSearchTerms, dvefSellerSociety } from '../data/digitalizacion_faena_data'
 
 const TEXTS = DigitalizacionFaenaPage.texts()
 const SEARCH_ENDPOINTS = {
@@ -64,7 +64,7 @@ export function openFromOperaciones({ click = false } = {}) {
     DigitalizacionFaenaPage.faenaTokenPath().then((path) => DigitalizacionFaenaPage.visit(path))
   }
   DigitalizacionFaenaPage.assertPath(DIGITALIZACION_PATH)
-  DigitalizacionFaenaPage.assertBenefits()
+  assertBenefitsAndRememberCommission()
 }
 
 // The React desktop header (#menu) is hidden (display: none) at the default 1000px viewport, where only
@@ -76,18 +76,29 @@ export function useDesktopViewport() {
   cy.viewport(DESKTOP_VIEWPORT[0], DESKTOP_VIEWPORT[1])
 }
 
-// DVEF-001-02: from another React page (Mis Operaciones) through the header menu.
+// DVEF-001-02: from another React page (Mis Operaciones) through the header menu
+// Operaciones > Digitalizar Venta > Faena, the only entry (OQ-DVEF-a answered).
 export function openFromReactHeader() {
   useDesktopViewport()
   FaenaSalesOperationsPage.visitState('vendido')
   DigitalizacionFaenaPage.openHeaderFaena()
   DigitalizacionFaenaPage.assertPath(DIGITALIZACION_PATH)
-  DigitalizacionFaenaPage.assertBenefits()
+  assertBenefitsAndRememberCommission()
+}
+
+// Checks the benefits screen and keeps the commission it shows as @dvefCommission (number, e.g. 5).
+export function assertBenefitsAndRememberCommission() {
+  DigitalizacionFaenaPage.assertBenefits().then((commission) => {
+    cy.wrap(commission, { log: false }).as('dvefCommission')
+  })
 }
 
 export function assertBenefitsScreen() {
-  DigitalizacionFaenaPage.assertBenefits()
+  assertBenefitsAndRememberCommission()
 }
+
+// "5" for 5, "1.5" for 1.5: the way the legajo and the client card print the commission.
+const commissionNumber = (commission) => escapeRegExp(String(Number(commission)))
 
 export function continueBenefits() {
   DigitalizacionFaenaPage.continueBenefits()
@@ -410,16 +421,25 @@ export function assertTropaInClientMisOperaciones(state, { pickUp = false } = {}
           { label: 'weight', pattern: `${escapeRegExp(DVEF_SALE.weight)}\\s*Kg` },
           { label: 'termination', pattern: escapeRegExp(DVEF_SALE.termination) },
           { label: 'destination', pattern: escapeRegExp(DVEF_SALE.destination) },
-          { label: 'channel', pattern: escapeRegExp(texts.digitalChannel) },
+          // DVEF-006-03 (OQ-DVEF-d answered): channel "Digitalización de venta"; the operating consignee is a
+          // separate block with a name (not fixed: it depends on who intervenes).
+          { label: 'channel', pattern: `${escapeRegExp(texts.commercialChannel)}\\s*${escapeRegExp(texts.digitalChannel)}` },
+          { label: 'operating consignee', pattern: `${escapeRegExp(texts.operatingConsignee)}\\s*\\S` },
           { label: 'plant', pattern: escapeRegExp(step2.plant) },
           { label: 'transport', pattern: escapeRegExp(pickUp ? TEXTS.pickUp : TEXTS.plantDelivered) },
           { label: 'sale term', pattern: `${escapeRegExp(DVEF_SALE.saleTerm)}\\s*días` },
           { label: 'price', pattern: DVEF_SALE.pricePattern },
         ]
         if (state === 'vendido') expected.push({ label: 'coordination', pattern: escapeRegExp(texts.coordinatedByDcac) })
-        FaenaSalesOperationsPage.cardText(id).then((cardText) => {
-          expected.forEach(({ label, pattern }) => {
-            expect(cardText, `client card ${label}`).to.match(new RegExp(pattern, 'i'))
+        cy.get('@dvefCommission').then((commission) => {
+          // DVEF-008-01: "Gastos Comerciales <n> %" (seen in Vendidas only, MAP-DVEF-004) = banner commission.
+          if (state === 'vendido') {
+            expected.push({ label: 'commercial expenses', pattern: `${escapeRegExp(texts.commercialExpenses)}\\s*${commissionNumber(commission)}\\s*%` })
+          }
+          FaenaSalesOperationsPage.cardText(id).then((cardText) => {
+            expected.forEach(({ label, pattern }) => {
+              expect(cardText, `client card ${label}`).to.match(new RegExp(pattern, 'i'))
+            })
           })
         })
       })
@@ -480,7 +500,11 @@ export function assertSoldLegajoInAdmin() {
     AdminDigitalizedSalesPage.legajoPanel().invoke('text').then((panelText) => {
       const text = normalizeText(panelText)
       expect(text, 'legajo coordinated freight').to.include(texts.coordinatedFreight)
-      expect(text, 'legajo commission').to.match(new RegExp(texts.commissionPattern))
+      cy.get('@dvefCommission').then((commission) => {
+        // DVEF-008-01: the seller's commission equals the one shown in the benefits banner (OQ-DVEF-c).
+        expect(text, 'legajo commission').to.match(
+          new RegExp(`${escapeRegExp(texts.commissionLabel)}\\s*${commissionNumber(commission)}(?![\\d.,])`))
+      })
     })
   })
 }
@@ -679,4 +703,135 @@ export function assertPastLoadDateAccepted(cage = 0) {
   pickDate(`cage.${cage}.dateUpload`, TEXTS.loadDateTitle, dvefPastLoadDay().day).then((value) => {
     expect(value, 'past load date kept in the field').to.not.be.oneOf([undefined, null, ''])
   })
+}
+
+// ---------- Digitalizar desde No concretadas (DVEF-09, FL-DVEF-004) ----------
+
+// Opens the client's Mis Operaciones > Venta para faena > No concretadas through the React token entry.
+export function openNoConcretadas() {
+  openFromOperaciones()
+  FaenaSalesOperationsPage.visitState('no-concretado')
+  FaenaSalesOperationsPage.assertOnState('no-concretado')
+}
+
+// DVEF-009-01: every card with "¿Cerraste esta venta por fuera de deCampoaCampo?" has its button.
+export function assertDigitalizeButtonOnEveryCard() {
+  FaenaSalesOperationsPage.digitalizeCounts().then(({ prompts, buttons }) => {
+    expect(prompts, 'No concretadas cards').to.be.greaterThan(0)
+    expect(buttons, '"Digitalizar Venta" buttons').to.eq(prompts)
+  })
+}
+
+// DVEF-009-02: keeps the first card as @dvefNoConcretada and opens its digitalization up to step 1.
+export function digitalizeFirstNoConcretada() {
+  FaenaSalesOperationsPage.firstDigitalizableCard().then((card) => {
+    cy.wrap(card, { log: false }).as('dvefNoConcretada')
+    FaenaSalesOperationsPage.clickDigitalize(card.id)
+  })
+  DigitalizacionFaenaPage.assertPath(DIGITALIZACION_PATH)
+  assertBenefitsAndRememberCommission()
+  continueBenefits()
+}
+
+const escapeForCard = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// The establishment dropdown also renders its "+ Agregar nuevo establecimiento" entry (.add) inside itself.
+const shownValue = (value) => String(value).split('+ Agregar')[0].trim()
+
+function expectInCard(cardText, label, rawValue) {
+  const value = shownValue(rawValue)
+  expect(String(value).trim(), `${label} prefilled`).to.not.be.oneOf(['', '-', TEXTS.placeholderSelect])
+  expect(cardText, `card shows the prefilled ${label}`).to.match(new RegExp(escapeForCard(String(value).trim()), 'i'))
+}
+
+// DVEF-009-02: step 1 shows the data of the card. The weight is compared as "<n> Kg"; termination and
+// destination: the option named in the card is the selected one.
+export function assertStep1PrefilledFromCard() {
+  cy.get('@dvefNoConcretada').then(({ text }) => {
+    ;['society', 'establishment', 'category', 'race'].forEach((field) => {
+      DigitalizacionFaenaPage.fieldText(field).then((value) => expectInCard(text, field, value))
+    })
+    DigitalizacionFaenaPage.fieldValue('weight').then((weight) => {
+      expect(weight, 'weight prefilled').to.match(/^\d/)
+      expect(text, 'card shows the prefilled weight').to.match(new RegExp(`${escapeForCard(weight)}\\s*Kg`, 'i'))
+    })
+    ;['Provincia', 'Partido'].forEach((label) => {
+      DigitalizacionFaenaPage.labelledValue(label).then((value) => expectInCard(text, label, value))
+    })
+    const { termination, destination } = cardChoices(text)
+    assertButtonSelected(termination)
+    assertButtonSelected(destination)
+  })
+}
+
+// Termination and destination named in the card text (exact option names).
+function cardChoices(text) {
+  const named = (options) => options.filter((option) => new RegExp(`(^|\\s)${escapeForCard(option)}(\\s|$)`).test(text))
+  const terminations = named(DVEF_TERMINATIONS)
+  const destinations = named(DVEF_DESTINATIONS)
+  expect(terminations, 'termination named in the card').to.have.length(1)
+  expect(destinations, 'destination named in the card').to.have.length(1)
+  return { termination: terminations[0], destination: destinations[0] }
+}
+
+// DVEF-009-04 (characterization, OQ-DVEF-q): the prefilled fields are not disabled.
+export function assertPrefilledFieldsEditable() {
+  ;['society', 'establishment', 'category', 'race', 'weight'].forEach((field) => assertFieldDisabled(field, false))
+}
+
+// DVEF-009-03: fills only what the tropa left empty (indicated by the user on 2026-12-07).
+export function completeMissingStep1() {
+  DigitalizacionFaenaPage.fieldValue('heads').then((heads) => {
+    if (!String(heads).trim()) typeIntoField('heads', DVEF_SALE.heads)
+  })
+  DigitalizacionFaenaPage.fieldDisabled('confinementDays').then((disabled) => {
+    if (disabled) return
+    DigitalizacionFaenaPage.fieldValue('confinementDays').then((days) => {
+      if (!String(days).trim()) typeIntoField('confinementDays', DVEF_CONFINEMENT_DAYS)
+    })
+  })
+}
+
+// DVEF-009-03: keeps the step 1 values (@dvefPrefill) to compare them with the step 2 summary.
+export function rememberStep1Values() {
+  const values = {}
+  ;['society', 'category', 'race'].forEach((field) => {
+    DigitalizacionFaenaPage.fieldText(field).then((value) => { values[field] = value })
+  })
+  ;['heads', 'weight'].forEach((field) => {
+    DigitalizacionFaenaPage.fieldValue(field).then((value) => { values[field] = value })
+  })
+  cy.wrap(values, { log: false }).as('dvefPrefill')
+}
+
+// DVEF-009-03: step 2 summary repeats the tropa; buyer and conditions start empty with the usual defaults.
+export function assertStep2FromNoConcretada() {
+  assertOnStep2()
+  cy.get('@dvefPrefill').then((values) => {
+    ;['society', 'category', 'race'].forEach((field) => assertTextVisible(values[field]))
+    assertTextVisible(`${values.weight} Kg`)
+  })
+  cy.get('@dvefNoConcretada').then(({ text }) => {
+    const { termination, destination } = cardChoices(text)
+    assertTextVisible(termination)
+    assertTextVisible(destination)
+  })
+  DigitalizacionFaenaPage.fieldValue('price').then((price) => expect(price, 'price').to.eq(''))
+  DigitalizacionFaenaPage.fieldValue('saleTerm').then((term) => expect(term, 'sale term').to.eq(''))
+  ;['+ IVA', 'Kilo Carne', TEXTS.plantDelivered].forEach((label) => assertButtonSelected(label))
+}
+
+// DVEF-009-06: empties Cabezas and, when enabled (terminación ≠ De Campo), Días de encierre.
+export function clearHeadsAndConfinement() {
+  typeIntoField('heads', '')
+  DigitalizacionFaenaPage.fieldDisabled('confinementDays').then((disabled) => {
+    if (!disabled) typeIntoField('confinementDays', '')
+    cy.wrap(disabled ? 1 : 2, { log: false }).as('dvefExpectedRequired')
+  })
+}
+
+// DVEF-009-06: one "Este campo es obligatorio" per emptied field and the form stays on step 1.
+export function assertEmptiedFieldsRequired() {
+  cy.get('@dvefExpectedRequired').then((expected) => assertRequiredMessageCount(expected))
+  assertOnStep1()
 }

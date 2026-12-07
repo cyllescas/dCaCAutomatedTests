@@ -15,6 +15,11 @@ const DVEF_WEIGHT = 425
 // Desde/Hasta of the price row must contain the step 1 weight (indicated by the user on 2026-12-04).
 const DVEF_WEIGHT_MARGIN = 100
 
+// DVEF-09: value typed in "Días de encierre" when the prefilled tropa leaves it empty (any accepted value).
+export const DVEF_CONFINEMENT_DAYS = '10'
+// DVEF-09: the No concretadas cases run with the transport user (indicated by the user on 2026-12-07).
+export const DVEF_NO_CONCRETADA_USER = { usernameKey: 'user_transportes', passwordKey: 'password' }
+
 export const DVEF_SALE = {
   heads: '10',
   category: 'Vaca gorda',
