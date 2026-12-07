@@ -1,0 +1,110 @@
+feature:
+  id: digitalizacion-faena
+  name: Digitalización de venta de faena (DVEF)
+  description: >-
+    Validar en stage.dcac.ar la digitalización de una venta de faena (React):
+    ingreso por header u Operaciones > Digitalizar venta > Faena, modal de
+    beneficios, mensaje de condiciones, formulario de 2 pasos, mensaje de
+    éxito y seguimiento en Mis Operaciones; confirmación al comprador y
+    cancelación de la venta.
+  objective: >-
+    Como cliente vendedor, digitalizar una venta de faena completando el
+    formulario de 2 pasos (Nueva venta y Condiciones de venta, con buscador de
+    matrícula compradora y frigorífico) y verificar el mensaje de éxito y la
+    tropa en Mis Operaciones según el flete (dCaC → Vendidas; propio → A
+    cargar). Como admin, verificar el legajo y la confirmación al comprador
+    cuando la pantalla esté disponible.
+  cases_file: specs/digitalizacion-faena-cases.md
+  cases_policy: >-
+    Crear specs/digitalizacion-faena.md con un caso o grupo de casos por
+    subtarea DVEF-01..DVEF-07 (DVEF-08 es stretch). El ticket describe el
+    pedido, no comportamiento confirmado: registrar en knowledge/ como
+    observación o pregunta abierta lo que la exploración no confirme.
+  sut:
+    base_url: https://stage.dcac.ar/
+  knowledge:
+    - knowledge/README.md
+    - knowledge/glossary.md
+    - knowledge/faena.md
+    - knowledge/ofrecimientos-faena-react-exploration.md
+    - knowledge/companies.md
+    - knowledge/users-and-permissions.md
+    - knowledge/open-questions.md
+    - knowledge/test-data-catalog.md
+    - knowledge/testing-procedures.md
+  scope:
+    include:
+      - "DVEF-01 Cliente vendedor: ingreso por header y por Operaciones > Digitalizar venta > Faena; modal de beneficios y mensaje de condiciones (comisión 1% variable por sociedad)"
+      - "DVEF-02 Paso 1 — Nueva venta: campos, opciones, obligatorios, validaciones y dependencias observadas"
+      - "DVEF-03 Paso 2 — Condiciones de venta: campos, opciones, obligatorios, flete a cargo de dCaC o propio"
+      - "DVEF-04 Buscador de matrícula compradora y frigorífico: búsqueda válida, sin resultados y selección"
+      - "DVEF-05 Alta completa y mensaje de éxito; navegación a Mis Operaciones"
+      - "DVEF-06 Mis Operaciones: tropa digitalizada en Vendidas (flete dCaC) o A cargar (flete propio), canal Directo / Consignataria"
+      - "DVEF-07 Confirmación al comprador (admin) y cancelar venta"
+      - "Navegación entre pasos, volver y cancelar sin persistir"
+    exclude:
+      - "DVEF-08 Comisión y legajo (stretch): sólo exploración si el resto queda cubierto"
+      - Ofrecimiento de faena desde Cotizar > Faena; se cubre en ofrecimientos-faena y ofrecimientos-faena-react
+      - Acceso a APIs privadas, base de datos o código interno del SUT
+      - Inventar obligatoriedad o reglas de negocio no observadas
+  preconditions:
+    - Usuario cliente vendedor autenticado con variables de entorno (Cypress TEST_CLIENT_USERNAME / TEST_CLIENT_PASSWORD; exploración MCP USER_CLIENT / PASSWORD).
+    - Usuario admin para listados, legajo y confirmación al comprador (Cypress TEST_ADMIN_USERNAME / TEST_ADMIN_PASSWORD; exploración MCP USER_ADMIN / PASSWORD).
+    - Cookie del gate de Google de stage vigente en artifacts/auth-state.json (node scripts/save-auth-state.cjs).
+    - "Autorizado (usuario, 2026-11-24) crear y cancelar ventas digitalizadas reales en stage (DVEF-05, 06, 07) sin borrarlas; frecuencia pendiente de validar con el líder."
+    - "Matrícula compradora y frigorífico: usar los que ofrezca el buscador en stage (DVEF-04); no hardcodear valores reales en fixtures compartidos, elegirlos en runtime."
+  exploration:
+    coverage:
+      - positive
+      - negative
+      - boundary
+      - validation
+      - data-integrity
+      - permission
+      - navigation
+      - api-discovery
+  automation:
+    functional_area: faena_sale_digitalization
+    suites: [regression, smoke]
+    tags: ["@faena", "@digitalizacion", "@dvef"]
+    data_policy:
+      - Usar variables de entorno y datos dinámicos.
+      - No hardcodear credenciales, CUIT, matrículas, nombres reales ni IDs compartidos.
+      - "Mantener la estructura POM: selectores en cypress/pages/, flujos en cypress/support/helpers/, datos en cypress/support/data/ e intención funcional en cypress/e2e/digitalizacion-faena/."
+      - Guardar screenshots, videos y reportes bajo artifacts/.
+
+  discovery_contract:
+    required_outputs: [field_inventory, validation_matrix, dependency_matrix, combination_matrix, selector_inventory, evidence_index]
+    required_case_types: [positive, negative, validation, boundary, data-integrity, permission, navigation]
+
+  automation_contract:
+    require_case_for_each_include: true
+    require_test_for_each_automatable_case: true
+    forbid_unobserved_selectors: true
+    allowed_unautomated_reasons: [manual_only, blocked_by_open_question, missing_authorized_data, missing_observed_selector, out_of_scope, deferred_until_app_validation]
+
+  scope_catalog:
+    - id: DVEF-01
+      description: Ingreso (header y Operaciones), modal de beneficios y mensaje de condiciones
+      risk: high
+    - id: DVEF-02
+      description: Paso 1 — Nueva venta
+      risk: high
+    - id: DVEF-03
+      description: Paso 2 — Condiciones de venta
+      risk: high
+    - id: DVEF-04
+      description: Buscador de matrícula compradora y frigorífico
+      risk: high
+    - id: DVEF-05
+      description: Alta completa y mensaje de éxito
+      risk: critical
+    - id: DVEF-06
+      description: Mis Operaciones de tropas digitalizadas (Vendidas / A cargar)
+      risk: critical
+    - id: DVEF-07
+      description: Confirmación al comprador y cancelar venta
+      risk: critical
+    - id: DVEF-08
+      description: Comisión y legajo (stretch)
+      risk: medium

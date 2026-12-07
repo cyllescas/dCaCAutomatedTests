@@ -30,7 +30,10 @@ module.exports = defineConfig({
     user_commercial_partner: envValue('USER_COMMERCIAL_PARTNER'),
     password: envValue('PASSWORD'),
     user_client_invernada_only: envValue('USER_CLIENT_INVERNADA_ONLY'),
-    password_user_client_invernada_only: envValue('PASSWORD_USER_CLIENT_INVERNADA_ONLY')
+    password_user_client_invernada_only: envValue('PASSWORD_USER_CLIENT_INVERNADA_ONLY'),
+    DVEF_BUYER_SEARCH: envValue('DVEF_BUYER_SEARCH'),
+    DVEF_PLANT_SEARCH: envValue('DVEF_PLANT_SEARCH'),
+    DVEF_SELLER_SOCIETY: envValue('DVEF_SELLER_SOCIETY')
   },
   e2e: {
     baseUrl: envValue('TEST_BASE_URL', 'https://stage.dcac.ar/'),

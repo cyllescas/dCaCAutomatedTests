@@ -15,6 +15,7 @@ import {
   verifyUsernameFieldError,
   verifyUsernameFieldHasNoVisibleError,
 } from '../../support/helpers/login_helper'
+import { applyAuthGateCookie } from '../../support/helpers/auth_gate_helper'
 
 const invalidEmail = 'invalid-login@example.test'
 const invalidPassword = 'invalid-password-for-test'
@@ -31,6 +32,8 @@ describe('Autenticación dCaC', () => {
   beforeEach(() => {
     cy.clearCookies()
     cy.clearLocalStorage()
+    // Temporary: clearCookies removes the stage Google gate cookie; restore it before visiting.
+    applyAuthGateCookie()
     cy.visit('/')
   })
 
