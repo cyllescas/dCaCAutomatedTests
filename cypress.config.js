@@ -4,6 +4,9 @@ const path = require('path');
 const { defineConfig } = require('cypress');
 const { createFailureReports } = require('./cypress/reporters/test-report-generator');
 
+// Specs that click DCP REACT (Cliente and Representante suites of Faena React).
+const TOKEN_EXPOSING_SPECS = /(^|\/)cypress\/e2e\/ofrecimientos-faena-react[^/]*\//;
+
 function envValue(name, fallback) {
   const value = process.env[name] ?? fallback ?? '';
   return String(value).trim().replace(/^['"]\s*/, '').replace(/[\s'",]+$/, '');
@@ -37,6 +40,9 @@ module.exports = defineConfig({
     specPattern: 'cypress/e2e/**/*.cy.js',
     supportFile: 'cypress/support/e2e.js',
     video: true,
+    // Replaced by a viewport-only screenshot in cypress/support/e2e.js: the automatic one shows the Command Log and
+    // the URL bar of the runner, which can hold the DCP REACT tokens (TST-AGT-012).
+    screenshotOnRunFailure: false,
     screenshotsFolder: 'artifacts/cypress/screenshots',
     videosFolder: 'artifacts/cypress/videos',
     downloadsFolder: 'artifacts/cypress/downloads',
@@ -45,7 +51,28 @@ module.exports = defineConfig({
       // Enables the grepTags filters (npm run test:smoke / test:regression / test:sanity) and spec pre-filtering.
       require('@cypress/grep/src/plugin')(config);
       on('after:spec', (spec, results) => {
+        // The video records the whole runner (Command Log and URL bar): drop it for the specs that go through
+        // DCP REACT, whose landing URL carries tokens (TST-AGT-002, TST-AGT-012). Done before the failure report so
+        // the report does not point to a deleted file.
+        if (results && results.video && TOKEN_EXPOSING_SPECS.test(spec.relative)) {
+          fs.rmSync(results.video, { force: true });
+          results.video = null;
+        }
         if (results && results.tests) createFailureReports(results, config.projectRoot);
+      });
+      // Video post-processing can still write a "<spec>-compressed.mp4" after after:spec: sweep every leftover video
+      // of those specs once the run ended.
+      on('after:run', (results) => {
+        const runs = (results && results.runs) || [];
+        const folder = path.resolve(config.projectRoot, config.videosFolder);
+        if (!fs.existsSync(folder)) return;
+        runs.filter((run) => TOKEN_EXPOSING_SPECS.test(run.spec.relative)).forEach((run) => {
+          const prefix = path.basename(run.spec.relative);
+          // Recursive: depending on the run, Cypress nests the videos in a folder named after the spec's folder.
+          fs.readdirSync(folder, { recursive: true })
+            .filter((file) => path.basename(file).startsWith(prefix) && file.endsWith('.mp4'))
+            .forEach((file) => fs.rmSync(path.join(folder, file), { force: true }));
+        });
       });
       // Lets specs assert that a local, non-versioned fixture (e.g. videos) exists.
       on('task', {

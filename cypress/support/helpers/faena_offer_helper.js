@@ -1,8 +1,49 @@
 import FaenaOfferPage from '../../pages/FaenaOfferPage'
+import FaenaReactOfferPage from '../../pages/FaenaReactOfferPage'
 import MainAdminPage from '../../pages/MainAdminPage'
 import MainClientPage from '../../pages/MainClientPage'
 import OfferPage from '../../pages/OfferPage'
-import { loginWithSession, verifyLoginSuccessAsAdmin, verifyLoginSuccessAsClient } from './login_helper'
+import { REACT_HOME_PATH } from '../data/representante_data'
+import { applyAuthGateCookie } from './auth_gate_helper'
+import { login, loginWithSession, verifyLoginSuccessAsAdmin, verifyLoginSuccessAsClient } from './login_helper'
+
+// Role-agnostic path of the legacy Faena form (also used by the Representante).
+export const FAENA_OFFER_PATH = '/__dcac/venderHacienda?solicitud_directo&rapido'
+
+// Walks the menu (Cotizar > Faena) from an authenticated home, for any role.
+export function openFaenaOfferForm() {
+  MainClientPage.mainCotizarButton().click()
+  OfferPage.offerFaenaButton().click()
+  FaenaOfferPage.offerTitle().should('be.visible')
+}
+
+// React session of the Cliente (TST-FAE-004): opening react-stage directly redirects to /login, so the
+// session is transferred as for the Representante: legacy login -> click DCP REACT (same tab) -> wait for /inicio.
+// cy.session keeps the cookies and storage of both origins; `validate` opens the React form and rebuilds the
+// session once when the app redirects to /login. The session id holds no token.
+export function startClientReactSession(credentials) {
+  return cy.session(
+    ['dcac-react-transfer', Cypress.config('baseUrl'), 'client', credentials.username],
+    () => {
+      // cy.session starts with clean cookies: pass the gate of stage before opening the login.
+      applyAuthGateCookie()
+      cy.visit('/__dcac/')
+      login(credentials.username, credentials.password)
+      verifyLoginSuccessAsClient()
+      MainClientPage.openReactViaDcp()
+      FaenaReactOfferPage.assertReactLocation(REACT_HOME_PATH)
+      // Leaving /inicio before it rendered makes /cotizar/faena redirect to /login.
+      FaenaReactOfferPage.assertReactHomeLoaded()
+      FaenaReactOfferPage.visitForm()
+    },
+    {
+      cacheAcrossSpecs: true,
+      validate() {
+        FaenaReactOfferPage.assertSessionAccepted()
+      },
+    },
+  )
+}
 
 const LOT_ENDPOINT = '**/MODULOS/directo/modulo_crearLote/index.php*'
 const OFFER_LOT_ALIAS = 'faenaOfferLot'
@@ -25,6 +66,25 @@ export function visitFaenaOfferForm(credentials) {
 export function observeFaenaLotRequest() {
   cy.intercept('POST', LOT_ENDPOINT, (req) => {
     if (!req.url.includes('parcial=true')) req.alias = OFFER_LOT_ALIAS
+  })
+}
+
+// Validation cases: counts every offer POST without stubbing it, replying to it or reading its body.
+// Register at the start of the test (before submitting); assertNoLotRequest() expects 0 calls.
+const lotRequestCounter = { calls: 0 }
+
+export function observeNoLotRequest() {
+  cy.then(() => {
+    lotRequestCounter.calls = 0
+  })
+  cy.intercept('POST', LOT_ENDPOINT, () => {
+    lotRequestCounter.calls += 1
+  })
+}
+
+export function assertNoLotRequest() {
+  return cy.then(() => {
+    expect(lotRequestCounter.calls, 'crearLote POST requests').to.eq(0)
   })
 }
 

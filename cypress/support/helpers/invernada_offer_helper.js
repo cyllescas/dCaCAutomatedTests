@@ -24,3 +24,24 @@ export function selectExistingInvernadaLocation() {
   InvernadaOfferPage.selectFirstAvailableSociety()
   InvernadaOfferPage.selectFirstAvailableEstablishment()
 }
+
+// ── Representante validations (specs/ofrecimientos-invernada-representante.md) ──
+// Passive spy on the lot creation request: never stubbed, the body is never read. Register it at the start of
+// the test (before submitting); assertNoInvernadaLotRequest() expects 0 calls.
+export const INVERNADA_LOT_ENDPOINT = '**/MODULOS/invernada/modulo_crearLote/index.php*'
+const invernadaLotRequestCounter = { calls: 0 }
+
+export function observeNoInvernadaLotRequest() {
+  cy.then(() => {
+    invernadaLotRequestCounter.calls = 0
+  })
+  cy.intercept('POST', INVERNADA_LOT_ENDPOINT, () => {
+    invernadaLotRequestCounter.calls += 1
+  })
+}
+
+export function assertNoInvernadaLotRequest() {
+  return cy.then(() => {
+    expect(invernadaLotRequestCounter.calls, 'Invernada crearLote POST requests').to.eq(0)
+  })
+}

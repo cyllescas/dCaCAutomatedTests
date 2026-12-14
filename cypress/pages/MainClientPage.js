@@ -1,3 +1,5 @@
+import { REACT_TEXTS } from '../support/data/representante_data'
+
 class MainClientPage{
     mainTopNavbar(){
         return cy.get('#top')
@@ -17,6 +19,15 @@ class MainClientPage{
     }
     mainCotizarButton(){
         return cy.get('#btn_vender')
+    }
+
+    // DCP REACT opens the React app in the same tab. Its href and the landing URL carry tokens (TST-AGT-002):
+    // the link is only clicked, never read, logged, aliased or wrapped.
+    dcpReactLink(){
+        return cy.contains('a', REACT_TEXTS.DCP_REACT_LINK, { timeout: 60000, log: false })
+    }
+    openReactViaDcp(){
+        return this.dcpReactLink().click({ log: false })
     }
 
 }

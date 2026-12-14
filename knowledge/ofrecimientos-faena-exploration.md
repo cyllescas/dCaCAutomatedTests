@@ -116,3 +116,13 @@ Evidencia: `artifacts/faena-razas.png`, `artifacts/faena-solo-falta-fecha.png`.
   (Días), Razas, Peso prom. y Establecimiento.
 - Elegir la fecha: el campo `#fecha_I` pierde los separadores al tipear; se elige en el datepicker jQuery UI.
 - Los establecimientos cargan ~2 s tras elegir la sociedad; elegir antes borra la selección.
+
+## Registro acumulativo — 2026-11-27 (rol Representante)
+
+El mismo formulario se exploró como Representante. Los hallazgos están en
+`knowledge/representante-exploration.md` (`VAL-AGT-003` a `VAL-AGT-007`,
+`FL-AGT-003`, `FL-AGT-004`, `MAP-AGT-003`). Dos observaciones difieren de este
+registro del Cliente del 2026-11-17, que se conserva sin cambios:
+
+- `+ Agregar otra raza` agrega filas sin raza previa (`OQ-083`).
+- La fecha tipeada conserva los separadores (`OQ-081`).
