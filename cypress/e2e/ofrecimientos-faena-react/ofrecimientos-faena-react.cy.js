@@ -1,6 +1,6 @@
 import FaenaReactOfferPage from '../../pages/FaenaReactOfferPage'
-import { lotNumberFromResponse, validateCreatedReactLotInAdmin } from '../../support/helpers/faena_offer_helper'
-import { credentialsFor, loginWithSession, skipWhenCredentialsAreMissing, verifyLoginSuccessAsClient } from '../../support/helpers/login_helper'
+import { lotNumberFromResponse, startClientReactSession, validateCreatedReactLotInAdmin } from '../../support/helpers/faena_offer_helper'
+import { credentialsFor, skipWhenCredentialsAreMissing } from '../../support/helpers/login_helper'
 
 const reactOrigin = 'https://react-stage.dcac.ar'
 const selectors = FaenaReactOfferPage.selectors()
@@ -11,9 +11,8 @@ describe('Ofrecimientos de faena React @faena @ofrecimientos @react @regression 
 
   beforeEach(function () {
     skipWhenCredentialsAreMissing(this, credentials, 'cliente')
-    cy.visit('/__dcac/')
-    loginWithSession(credentials.username, credentials.password)
-    verifyLoginSuccessAsClient()
+    // react-stage opened directly redirects to /login: the session is transferred through DCP REACT.
+    startClientReactSession(credentials)
   })
 
   it('permite seleccionar sociedad y establecimiento en React', () => {
@@ -73,33 +72,16 @@ describe('Ofrecimientos de faena React @faena @ofrecimientos @react @regression 
     it(`envía ofrecimiento completo con ${termination} y ${destination}`, function () {
       skipWhenCredentialsAreMissing(this, adminCredentials, 'admin')
       cy.intercept('POST', '**/v1/MisOperaciones/faena/ofrecimiento').as('createReactFaenaOffer')
-      cy.origin(reactOrigin, { args: { termination, destination, selectors } }, ({ termination, destination, selectors }) => {
-        cy.visit('/cotizar/faena')
-        cy.get(selectors.society).click()
-        cy.get('[name="society"]').not('.add').first().click()
-        cy.get(selectors.establishment).should('not.have.class', 'disabled').click()
-        cy.get('[name="establishment"]').not('.add').first().click()
-        cy.get(selectors.category).click()
-        cy.contains('[name="category"]', 'Vaca gorda').click()
-        cy.get(selectors.quantity).clear().type('50')
-        // The breed list stays open until its trigger is clicked again (TST-AGT-009: `.sc-hynwKY` no longer exists).
-        cy.contains(selectors.breedTrigger).click()
-        cy.contains(selectors.breedOption, 'Aberdeen Angus Negro').click()
-        cy.contains(selectors.breedTrigger).click()
-        cy.get(selectors.minWeight).clear().type('350')
-        cy.get(selectors.averageWeight).clear().type('425')
-        cy.get(selectors.maxWeight).clear().type('500')
-        cy.contains('button', termination, { exact: true }).click()
-        cy.contains('button', destination, { exact: true }).click()
-        cy.contains('button', 'No', { exact: true }).click()
-        cy.contains('button', 'Sin Encierre', { exact: true }).click()
-        cy.get(selectors.desbaste).clear().type('0')
-        // Balanza "Establecimiento" removes #distancia from the form (OQ-091), so no distance is typed.
-        cy.contains('button', 'Establecimiento', { exact: true }).click()
-        cy.get(selectors.comentario).clear().type(`QA React ${Date.now()}`)
-        cy.contains(selectors.submit, 'Cotizar Tropa').click()
+      // The Page Object opens and closes the breed list (its "Seleccionar (3 como máximo)" text disappears once a
+      // breed is chosen) and skips #distancia with Balanza "Establecimiento" (OQ-091). Each method runs its own
+      // cy.origin(), so they are called from the primary origin.
+      FaenaReactOfferPage.visitForm()
+      FaenaReactOfferPage.fillOffer({ termination, destination })
+      FaenaReactOfferPage.submit()
+      cy.origin(reactOrigin, () => {
         cy.contains('Cotización en Proceso', { timeout: 60000 }).should('be.visible')
-        cy.contains('Ir a Mis Operaciones').should('be.visible')
+        // Replaced "Ir a Mis Operaciones" (OQ-098, answered 2026-12-14).
+        cy.contains('Ir a Pendientes de Publicación').should('be.visible')
       })
       cy.wait('@createReactFaenaOffer', { timeout: 60000 }).then(({ response }) => {
         const lot = lotNumberFromResponse(response?.body)

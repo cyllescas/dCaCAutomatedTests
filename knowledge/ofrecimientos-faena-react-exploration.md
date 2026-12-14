@@ -82,3 +82,20 @@ están en `ofrecimientos-migracion.md`.
 - No verificado para el rol Cliente: la suite del Cliente no se ejecutó en esta iteración (no pasa por `DCP REACT`).
   Estado al 2026-12-04: el POM ya está corregido (a76a6aa); queda pendiente correr la suite del Cliente en un
   entorno de alta (`OQ-091`).
+
+## Actualización 2026-12-14 (rol Cliente; ver `testing-procedures.md`, `TST-FAE-004`)
+- Ambiente `https://stage.dcac.ar/` → `https://react-stage.dcac.ar/`, rol Cliente (`USER_CLIENT`), Playwright MCP y Cypress.
+- La suite del Cliente fallaba al entrar a React: `cy.visit('/cotizar/faena')` en `react-stage` redirigía a `/login`,
+  incluso en `valida el formulario React vacío`, que no se había modificado. Clasificación inicial `UNKNOWN`. Causa
+  observada: falta la transferencia de sesión, no un defecto del formulario.
+- El Cliente tiene `DCP REACT` en el menú (`MAP-LOGIN-001`), en la misma pestaña. Tras el clic y la espera de `Inicio`,
+  `/cotizar/faena` abre `Cotizar tropa para Faena` (`TST-FAE-004`).
+- Formulario del Cliente: sin `#customers`; `#society` con opciones, `#establishment` deshabilitado hasta elegir la sociedad
+  y habilitado después con establecimientos reales; etiquetas `.InputSelect-label` iguales a las del Representante,
+  incluida `Raza(s) de la tropa`, y `Seleccionar (3 como máximo)` visible con 0 razas. Se reutiliza el POM sin cambios.
+- Con `Feedlot` y sin Días de encierre, el envío se bloquea con `Días de encierre: Este campo es obligatorio` (`TST-FAE-005`).
+  La suite del Cliente no completaba ese campo, así que sus variantes Feedlot no llegaban a `Cotización en Proceso`.
+- No se creó ningún dato durante la exploración.
+- Cypress (2026-12-14, variante Feedlot / Consumo): el envío completo crea la tropa (POST 200) y navega a `/cotizar/faena/tropa-creada`
+  con `Cotización en Proceso`, `Ir a Inicio` e `Ir a Pendientes de Publicación`; ya no se ve `Ir a Mis Operaciones` (`OQ-098`, respondida: el texto nuevo se toma como vigente).
+

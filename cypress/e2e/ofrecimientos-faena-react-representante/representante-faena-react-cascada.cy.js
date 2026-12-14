@@ -100,7 +100,7 @@ describe('Representante: cascada Cliente > Sociedad > Establecimiento en Faena R
       prepareAgentReactForm(credentials, client).then((previous) => {
         FaenaReactOfferPage.assertDisabled('establishment', false)
 
-        chooseReactClientAndSettle(otherIndex)
+        chooseReactClientAndSettle(otherIndex, previous.names)
         FaenaReactOfferPage.assertShowsPlaceholder('society')
         FaenaReactOfferPage.assertDisabled('establishment', true)
         FaenaReactOfferPage.optionsSummary('society').then((current) => {

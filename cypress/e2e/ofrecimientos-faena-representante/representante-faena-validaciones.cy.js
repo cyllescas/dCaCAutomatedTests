@@ -2,7 +2,7 @@
 // Faena form operated by the Representante (TC-AGT-029, 030, 031, 032, 033, 036, 038, 045).
 // Not automated: TC-AGT-034, 035, 037, 039 (blocked_by_open_question OQ-079 / OQ-080 / OQ-081 / OQ-049).
 // No tropa is created: every case leaves a required field empty (031 leaves the establishment empty) and
-// asserts that no crearLote POST was sent. The client with sociedades is discovered once per spec run and
+// asserts that no crearLote POST was sent; TC-AGT-030 never chooses an establishment either. The client with sociedades is discovered once per spec run and
 // each case reloads the form (OQ-049); when none exists, those cases are skipped (missing_authorized_data).
 // ".agr_cliente", "+ Nueva Sociedad", "+ Nuevo establecimiento" and the file uploads are never used.
 import FaenaOfferPage from '../../pages/FaenaOfferPage'
@@ -23,7 +23,7 @@ import {
   expectedAgentRequiredLabels,
   fillAgentFaenaOffer,
   prepareAgentFaenaForm,
-  selectEstablishment,
+  submitAgentFaenaWithoutEstablishment,
   visitAgentOfferForm,
 } from '../../support/helpers/representante_helper'
 
@@ -58,17 +58,15 @@ describe('Representante: validaciones del formulario de Faena legacy @representa
   })
 
   OMITTABLE_FIELDS.forEach(({ key, label }) => {
-    it(`TC-AGT-030: sin ${label} se informa el campo (y Establecimiento si no hay uno real) sin crear la tropa`, function () {
-      openPreparedForm(this, { society: key !== 'society' }).then((establishments) => {
-        // A real establishment is chosen only when it exists; the omitted field still blocks the submission.
-        if (key !== 'society' && establishments.length) selectEstablishment(FORM, establishments[0])
-        fillAgentFaenaOffer(AGENT_FAENA_BASE_OFFER, { omit: [key] })
+    it(`TC-AGT-030: sin ${label} se informa el campo y Establecimiento sin crear la tropa`, function () {
+      // Establecimiento is never chosen (as in Invernada and React): the submission can never be complete.
+      openPreparedForm(this, { society: key !== 'society' })
+      fillAgentFaenaOffer(AGENT_FAENA_BASE_OFFER, { omit: [key] })
 
-        FaenaOfferPage.submitOffer()
+      submitAgentFaenaWithoutEstablishment()
 
-        FaenaOfferPage.assertRequiredMessage(label)
-        FaenaOfferPage.assertOnlyRequiredMessages(expectedAgentRequiredLabels(key, label, establishments))
-      })
+      FaenaOfferPage.assertRequiredMessage(label)
+      FaenaOfferPage.assertOnlyRequiredMessages(expectedAgentRequiredLabels(label))
       FaenaOfferPage.assertOfferFormStillShown()
       assertNoLotRequest()
     })

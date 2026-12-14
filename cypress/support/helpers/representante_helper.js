@@ -291,10 +291,6 @@ export function assertDcpLink() {
 
 // ── Faena legacy form as Representante (specs/ofrecimientos-faena-representante.md) ──
 
-export function selectEstablishment(form, establishment) {
-  return FORMS[form].establishmentSelect().select(establishment.value).should('have.value', establishment.value)
-}
-
 // Discover once, reload per variant. Returns a per-spec cache for the legacy `form` (`faena` | `invernada`):
 // the first resolve(testContext) opens the form and runs findClientWithSocieties(form) a single time; later
 // calls reuse the result. Only the option values of the client and of its first society are kept, in memory
@@ -347,7 +343,8 @@ export function prepareAgentForm(form, target, { credentials, society = true } =
   })
   if (!society) return cy.wrap([], { log: false })
   selectSociety(form, { value: target.societyValue })
-  FORMS[form].establishmentSelect().should('be.visible')
+  // assertEstablishmentSelectorShown waits up to CASCADE_TIMEOUTS.ESTABLISHMENTS_MS for the list to be visible
+  // (no earlier check with the default 4 s timeout: the establishments take ~2.5 s).
   return assertEstablishmentSelectorShown(form)
 }
 
@@ -360,11 +357,22 @@ export function fillAgentFaenaOffer(offer, { omit = [] } = {}) {
   return FaenaOfferPage.fillOffer(offer, { omit: ['society', 'establishment', ...omit] })
 }
 
-// TC-AGT-030 oracle: the omitted field, plus Establecimiento while the society has no real establishment
-// (or when the society itself was omitted).
-export function expectedAgentRequiredLabels(omittedKey, omittedLabel, establishments) {
-  if (omittedKey === 'society' || !establishments.length) return [omittedLabel, 'Establecimiento']
-  return [omittedLabel]
+// TC-AGT-030 oracle: no establishment is ever chosen, so Establecimiento is always reported with the omitted
+// field (when the society itself is omitted, Sociedad + Establecimiento).
+export function expectedAgentRequiredLabels(omittedLabel) {
+  return [omittedLabel, 'Establecimiento']
+}
+
+// Safety net before every submission of the Faena validation specs (same as Invernada and React): no real
+// establishment is chosen, so the form can never be complete and no tropa can be created, even if the
+// validation of the omitted field changes.
+export function submitAgentFaenaWithoutEstablishment() {
+  FORMS.faena.establishmentSelect().should(($select) => {
+    const chosen = $select.val()
+    const real = realOptions($select).some((option) => option.value === chosen)
+    expect(real, 'no real establishment chosen before submitting').to.eq(false)
+  })
+  return FaenaOfferPage.submitOffer()
 }
 
 // ── Invernada legacy form as Representante (specs/ofrecimientos-invernada-representante.md) ──
@@ -474,8 +482,10 @@ export function observeReactCascadeRequests() {
 // ── Cascade ──
 
 // Chooses the client at `index` and waits by condition: the society request answered (or 10 s passed), then
-// the list had time to render. Yields the society summary of FaenaReactOfferPage.optionsSummary.
-export function chooseReactClientAndSettle(index) {
+// the list had time to render. `previousSocieties` (names listed for the previous client) are not counted as the
+// new client's while the list still shows exactly them (the response arrives before React re-renders).
+// Yields the society summary of FaenaReactOfferPage.optionsSummary.
+export function chooseReactClientAndSettle(index, previousSocieties = null) {
   let before = 0
   let startedAt = 0
   cy.then(() => {
@@ -489,7 +499,10 @@ export function chooseReactClientAndSettle(index) {
       const expired = Date.now() - startedAt >= REACT_CASCADE_TIMEOUTS.SOCIETIES_RESPONSE_MS
       expect(answered || expired, 'society request of the chosen client settled').to.eq(true)
     })
-  return FaenaReactOfferPage.optionsSummary('society', { settleMs: REACT_CASCADE_TIMEOUTS.RENDER_AFTER_RESPONSE_MS })
+  return FaenaReactOfferPage.optionsSummary('society', {
+    settleMs: REACT_CASCADE_TIMEOUTS.RENDER_AFTER_RESPONSE_MS,
+    changedFrom: previousSocieties,
+  })
 }
 
 // Discover once per spec: the first resolve() opens the React form and walks every client option, keeping
@@ -503,19 +516,19 @@ export function reactClientsCache(credentials) {
       visitAgentFaenaReact(credentials)
       return FaenaReactOfferPage.optionsSummary('customers').then(({ real }) => {
         const data = { count: real, withSocieties: [], withoutSocieties: [] }
-        const walk = (index) => {
+        const walk = (index, previousSocieties) => {
           if (index >= real) {
             state.resolved = true
             state.data = data
             return cy.wrap(data, { log: false })
           }
-          return chooseReactClientAndSettle(index).then((summary) => {
+          return chooseReactClientAndSettle(index, previousSocieties).then((summary) => {
             if (summary.real > 0) data.withSocieties.push({ index, societies: summary.real })
             else data.withoutSocieties.push(index)
-            return walk(index + 1)
+            return walk(index + 1, summary.names)
           })
         }
-        return walk(0)
+        return walk(0, null)
       })
     },
   }

@@ -105,7 +105,7 @@ Esperado: visibles exactamente los 9 mensajes `Debe completar el campo X` (Socie
 2. Completar todos los obligatorios con valores base (Simple, Terneros, A campo, Consumo, Hereford, peso promedio 350, fecha a +10 días en el datepicker), salvo uno de: Sociedad, Tipo de Jaula, Categoría, Terminación, Destino, Raza, Peso, Disponibilidad de Carga.
 3. Hacer clic en `Ofrecer tropa`.
 
-Esperado: se informa ese campo y además `Establecimiento`, porque no hay establecimientos en stage. Si en el futuro existe un establecimiento real, se espera sólo el campo omitido. Sin POST `crearLote` y sin navegar. Skip si ningún cliente carga sociedades.
+Esperado: se informa ese campo y además `Establecimiento`. No se elige establecimiento aunque la sociedad tenga uno real (igual que en Invernada y React): así el envío nunca puede quedar completo ni crear una tropa en stage si la validación del campo omitido cambia. Antes de enviar se verifica que no haya un establecimiento real elegido. Sin POST `crearLote` y sin navegar. Skip si ningún cliente carga sociedades.
 
 **TC-AGT-031: completo salvo Establecimiento** (validation, negative · High · automatable)
 1. Como TC-AGT-030, sin omitir nada, con Feedlot y 45 días, apto China No y Vaca gorda / Hereford / 425.
@@ -297,7 +297,7 @@ Carpeta `artifacts/exploration/ofrecimientos-faena-representante/` (no versionar
   - `INVALID_DATE_TEXT = 'abc'`;
   - `LONG_COMMENT_LENGTH = 5000`.
 - Clients, sociedades and establecimientos are discovered at runtime; no names or IDs in specs or fixtures. Load date is picked at runtime (+10 days in the datepicker).
-- Expected messages for TC-AGT-030 depend on runtime data: `[label, 'Establecimiento']` while no real establecimiento exists, `[label]` otherwise. Compute this from `realOptions(#estab)`.
+- TC-AGT-030 never chooses an establecimiento, even when the sociedad has a real one: expected messages are always `[label, 'Establecimiento']`. Submit through `submitAgentFaenaWithoutEstablishment()` (`representante_helper.js`), which first asserts that no real option of `#estab` is selected (same safety net as Invernada and React).
 - Black box only: no `cy.request`; `cy.intercept` passive only.
 - No video or planilla uploads; never click `.agr_cliente`, `+ Nueva Sociedad` or `+ Nuevo establecimiento`.
 - Validation specs must always leave at least one required field other than Establecimiento empty, or assert `assertNoLotRequest()`.

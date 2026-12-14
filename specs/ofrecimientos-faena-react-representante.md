@@ -230,7 +230,7 @@ Estado inicial de todos los casos: navegador limpio, login legacy como Represent
 1. Clic en `#dateCarga`. **Esperado:** modal con `h2` `Disponibilidad de carga`, botones `<`, `>`, `Cancelar` y `Confirmar`.
 2. Elegir hoy + `Confirmar`. **Esperado:** el valor es la fecha de hoy (dd/mm/aaaa).
 3. `<` → día 15 del mes anterior → `Confirmar`. **Esperado:** el valor no cambia.
-4. `>` → día 20 → `Cancelar`. **Esperado:** el valor no cambia.
+4. En un formulario recién cargado: abrir el modal (muestra el mes del valor precargado), `>` → día 20 del mes siguiente (21 si el precargado es 20), siempre futuro y seleccionable → `Cancelar`. **Esperado:** el valor precargado no cambia. Se hace en un formulario nuevo porque tras el paso 3 el modal puede seguir abierto en el mes anterior, y entonces el día 20 podía ser pasado (actualizado el 2026-12-14, revisión del PR).
 - Automatizable: sí. El valor precargado (hoy + 2) no se afirma (`OQ-092`). Evidencia `-08`.
 
 ### TC-AGT-095 — Aclaraciones: máximo 500 (validation)

@@ -66,8 +66,7 @@ class FaenaReactOfferPage {
       society: '#society',
       establishment: '#establishment',
       category: '#category',
-      // The breed picker has no stable attribute: open/close it by its text and pick `li` options.
-      breedTrigger: REACT_TEXTS.BREED_TRIGGER,
+      // The breed picker has no stable attribute: use selectBreed() / fillTropa(), which toggle it by its label.
       breedOption: 'li',
       removeBreed: '[title="Remover"]',
       quantity: '#quantity',
@@ -247,9 +246,11 @@ class FaenaReactOfferPage {
   // memory: callers never log them.
   // The client list arrives asynchronously after the form renders (before it, the open list shows only its
   // ".add" option), so `customers` waits for at least one real client unless a larger `minReal` is given.
-  optionsSummary(field, { settleMs = 0, minReal = 0 } = {}) {
+  // `changedFrom`: option names shown before the change (e.g. the societies of the previous client). While the list
+  // still shows exactly those names it is treated as stale and the summary waits up to `settleMs` for it to change.
+  optionsSummary(field, { settleMs = 0, minReal = 0, changedFrom = null } = {}) {
     const minimum = field === 'customers' ? Math.max(minReal, 1) : minReal
-    return inReact({ field, settleMs, minReal: minimum }, ({ S, T, p }) => {
+    return inReact({ field, settleMs, minReal: minimum, changedFrom }, ({ S, T, p }) => {
       const control = S[p.field]
       const option = S[p.field + 'Option']
       const listed = option + ', ' + S.addOption
@@ -267,9 +268,12 @@ class FaenaReactOfferPage {
       cy.get(control, { timeout: T.timeout }).should(($control) => {
         const $shown = $control.find(listed).filter(':visible')
         const real = $shown.not(S.addOption).length
+        const names = $shown.not(S.addOption).map((i, el) => el.textContent.trim()).get().join('|')
+        const stale = p.changedFrom !== null && real > 0 && names === p.changedFrom.join('|')
+        const settled = Date.now() - startedAt >= p.settleMs
         expect($shown.length, p.field + ' options shown').to.be.greaterThan(0)
         if (p.minReal > 0) expect(real, 'real ' + p.field + ' options').to.be.at.least(p.minReal)
-        else expect(real > 0 || Date.now() - startedAt >= p.settleMs, p.field + ' options settled').to.eq(true)
+        else expect((real > 0 && !stale) || settled, p.field + ' options settled').to.eq(true)
       }).then(($control) => {
         const $shown = $control.find(listed).filter(':visible')
         const $first = $shown.first()
@@ -468,6 +472,8 @@ class FaenaReactOfferPage {
       averageWeight: '425',
       maxWeight: '500',
       termination,
+      // Required with Feedlot (FL-AGT-011, TST-FAE-005); fillTropa skips it with "De Campo", which disables it.
+      days: '45',
       destination,
       china: 'No',
       confinement: 'Sin Encierre',

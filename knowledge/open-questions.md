@@ -96,6 +96,7 @@ Estas preguntas deben resolverse con Producto, Desarrollo o una fuente funcional
 
 | ID | Respuesta (fuente) |
 |---|---|
+| `OQ-098` | Se toma como vigente el texto `Ir a Pendientes de Publicación` en `/cotizar/faena/tropa-creada` (junto con `Ir a Inicio`), en lugar de `Ir a Mis Operaciones`. Observado como Cliente en Cypress el 2026-12-14; plan y spec del Cliente actualizados (usuario, 2026-12-14). |
 | `OQ-040` | Superada por `OQ-072`: `Clientes` y `DCP REACT` son visibles para el Representante (usuario, 2026-12-04). |
 | `OQ-044` | Sin validación de Cantidad `0`/negativa hoy (`0` y `-5` crearon #35415, #35416); casos 15 y 16 diferidos hasta que la app la implemente (usuario, 2026-10-09). **Nota 2026-12-04:** contradicha por `OQ-085` (Representante, Invernada legacy, 2026-11-30: Cantidad `0` se informa como vacía). Se mantiene hasta resolver `OQ-085`. |
 | `OQ-045` | Sin validación Cabeza + Cuerpo + Cola contra la Cantidad (suma 42 con Cantidad 50 se acepta); caso 21 diferido (usuario, 2026-10-09). |

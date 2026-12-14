@@ -182,7 +182,7 @@ describe('Representante: validaciones del formulario de Faena React @representan
     assertNoReactOfferPost()
   })
 
-  it('TC-AGT-094: Disponibilidad de carga acepta hoy e ignora un día pasado y la cancelación', () => {
+  it('TC-AGT-094: Disponibilidad de carga acepta hoy e ignora un día pasado y la cancelación de un día futuro', () => {
     const today = new Date()
     const todayText = formatReactDate(today)
     const todayDay = today.getDate()
@@ -204,11 +204,19 @@ describe('Representante: validaciones del formulario de Faena React @representan
     FaenaReactOfferPage.clickLoadDateButton('Confirmar')
     FaenaReactOfferPage.assertFieldValue('loadDate', todayText)
 
-    FaenaReactOfferPage.ensureLoadDateModalOpen()
-    FaenaReactOfferPage.clickLoadDateButton('>')
-    FaenaReactOfferPage.clickLoadDateDay(REACT_DATE_DAYS.FUTURE)
-    FaenaReactOfferPage.clickLoadDateButton('Cancelar')
-    FaenaReactOfferPage.assertFieldValue('loadDate', todayText)
+    // Cancelar on a fresh form, so the step does not depend on the month the modal kept after the ignored past day:
+    // the modal opens on the month of the preloaded value and `>` shows the next one, where every day is in the
+    // future. The day is chosen without force (selectable) and different from the preloaded day.
+    FaenaReactOfferPage.visitForm()
+    FaenaReactOfferPage.fieldValue('loadDate').then((preloaded) => {
+      const preloadedDay = Number(String(preloaded).slice(0, 2))
+      const futureDay = preloadedDay === REACT_DATE_DAYS.FUTURE ? REACT_DATE_DAYS.FUTURE + 1 : REACT_DATE_DAYS.FUTURE
+      FaenaReactOfferPage.openLoadDateModal()
+      FaenaReactOfferPage.clickLoadDateButton('>')
+      FaenaReactOfferPage.clickLoadDateDay(futureDay)
+      FaenaReactOfferPage.clickLoadDateButton('Cancelar')
+      FaenaReactOfferPage.assertFieldValue('loadDate', preloaded)
+    })
   })
 
   it('TC-AGT-095: Aclaraciones se corta en 500 caracteres y el contador muestra 500/500', () => {
